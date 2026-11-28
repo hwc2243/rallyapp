@@ -5,9 +5,13 @@ package com.rallyapp.rallymaster.service;
 import com.rallyapp.rallymaster.dto.RallyDTO;
 import com.rallyapp.rallymaster.dto.RallyEntryDTO;
 import com.rallyapp.rallymaster.dto.RouteDTO;
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointResultDTO;
+import com.rallyapp.rallymaster.dto.CompetitorTimeAllowanceDTO;
 import com.rallyapp.rallymaster.entity.RallyEntity;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
+import com.rallyapp.rallymaster.entity.CompetitorCheckpointResultEntity;
+import com.rallyapp.rallymaster.entity.CompetitorTimeAllowanceEntity;
 import java.util.List;
 import java.util.Set;
 import org.mapstruct.IterableMapping;
@@ -26,6 +30,12 @@ public interface RallyEntryMapper {
 
   @Named("rallyEntryShallow")
   RallyEntryDTO toDtoShallow(RallyEntryEntity entity);
+
+  List<CompetitorCheckpointResultDTO> checkpointResultsToDtos(
+      List<CompetitorCheckpointResultEntity> entities);
+
+  List<CompetitorTimeAllowanceDTO> timeAllowancesToDtos(
+      List<CompetitorTimeAllowanceEntity> entities);
 
 
 

@@ -8,6 +8,8 @@ import '../models/route_plan_dto.dart';
 import '../models/route_timing_plan_dto.dart';
 import '../models/route_timing_plan_view.dart';
 import '../models/route_dto.dart';
+import '../models/competitor_telemetry_view.dart';
+import '../models/competition_results_view.dart';
 
 /// Application extension point for Route API operations.
 ///
@@ -109,6 +111,57 @@ class RouteProvider extends BaseRouteProvider {
             .toList();
       });
 
+  /// Retrieves the current, server-authoritative competitor standings.
+  Future<CompetitionResultsView> getCompetitionResults(int routeId) =>
+      execute(() async {
+        final response = await httpClient.get(
+          '$resourcePath/$routeId/results',
+          headers: requestHeaders,
+        );
+        httpClient.ensureSuccess(response);
+        return CompetitionResultsView.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      });
+
+  Future<void> resolveCompetitionResult(
+    int routeId,
+    int resultId, {
+    required String decision,
+    int? manualPoints,
+    String? manualResult,
+    String? reason,
+  }) => execute(() async {
+    final response = await httpClient.put(
+      '$resourcePath/$routeId/results/$resultId/resolution',
+      headers: requestHeaders,
+      body: {
+        'decision': decision,
+        if (manualPoints != null) 'manualPoints': manualPoints,
+        if (manualResult != null) 'manualResult': manualResult,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+    );
+    httpClient.ensureSuccess(response);
+  });
+
+  Future<void> clearCompetitionResultResolution(int routeId, int resultId) =>
+      execute(() async {
+        final response = await httpClient.delete(
+          '$resourcePath/$routeId/results/$resultId/resolution',
+          headers: requestHeaders,
+        );
+        httpClient.ensureSuccess(response);
+      });
+
+  Future<void> finalizeCompetitionResults(int routeId) => execute(() async {
+    final response = await httpClient.post(
+      '$resourcePath/$routeId/results/finalize',
+      headers: requestHeaders,
+    );
+    httpClient.ensureSuccess(response);
+  });
+
   /// Deletes a competitor registration from a route in the active organization.
   Future<void> deleteCompetitor(int routeId, int entryId) => execute(() async {
     final response = await httpClient.delete(
@@ -116,5 +169,20 @@ class RouteProvider extends BaseRouteProvider {
       headers: requestHeaders,
     );
     httpClient.ensureSuccess(response);
+  });
+
+  /// Retrieves all route checkpoints and every telemetry upload for one team.
+  Future<CompetitorTelemetryView> getCompetitorTelemetry(
+    int routeId,
+    int entryId,
+  ) => execute(() async {
+    final response = await httpClient.get(
+      '$resourcePath/$routeId/competitors/$entryId/telemetry',
+      headers: requestHeaders,
+    );
+    httpClient.ensureSuccess(response);
+    return CompetitorTelemetryView.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   });
 }

@@ -9,6 +9,7 @@ import '../providers/rally_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 import '../network/service_builder_http_client.dart';
 import 'create_rally_screen.dart';
+import 'rally_route_details_screen.dart';
 import 'route_actions_screen.dart';
 import 'select_route_screen.dart';
 
@@ -277,6 +278,19 @@ class _SelectRallyScreenState extends State<SelectRallyScreen> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
+                            IconButton(
+                              tooltip: 'View rally',
+                              icon: const Icon(Icons.visibility_outlined),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => RallyDetailsScreen(
+                                    session: widget.session,
+                                    rally: rally,
+                                    accessToken: widget.accessToken,
+                                  ),
+                                ),
+                              ),
+                            ),
                             IconButton(
                               tooltip: 'Edit rally',
                               icon: const Icon(Icons.edit_outlined),

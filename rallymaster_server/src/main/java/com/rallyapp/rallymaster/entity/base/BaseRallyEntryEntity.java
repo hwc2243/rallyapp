@@ -1,6 +1,8 @@
 package com.rallyapp.rallymaster.entity.base;
 
 
+import com.rallyapp.rallymaster.entity.CompetitorCheckpointResultEntity;
+import com.rallyapp.rallymaster.entity.CompetitorTimeAllowanceEntity;
 import com.rallyapp.rallymaster.entity.RallyEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
 import com.rallyapp.rallymaster.model.base.BaseRallyEntry;
@@ -33,7 +35,7 @@ import java.util.Set;
 
 @MappedSuperclass
 public abstract class BaseRallyEntryEntity extends AbstractBaseEntity
-    implements BaseRallyEntry<RallyEntity, RouteEntity>, Multitenant, Serializable
+    implements BaseRallyEntry<RallyEntity, RouteEntity, CompetitorCheckpointResultEntity, CompetitorTimeAllowanceEntity>, Multitenant, Serializable
 {
   @Id
   @Column
@@ -73,6 +75,12 @@ public abstract class BaseRallyEntryEntity extends AbstractBaseEntity
   @JoinColumn(name= "routeId", nullable=true)
   protected RouteEntity route;
 
+  @OneToMany(mappedBy = "rallyEntry", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
+  protected List<CompetitorCheckpointResultEntity> checkpointResults;
+  
+  @OneToMany(mappedBy = "rallyEntry", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
+  protected List<CompetitorTimeAllowanceEntity> timeAllowances;
+  
   
   public Long getId ()
   {
@@ -197,6 +205,28 @@ public abstract class BaseRallyEntryEntity extends AbstractBaseEntity
   public void setRoute (RouteEntity route)
   {
     this.route = route;
+  }
+
+
+  public List<CompetitorCheckpointResultEntity> getCheckpointResults ()
+  {
+    return this.checkpointResults;
+  }
+  
+  public void setCheckpointResults (List<CompetitorCheckpointResultEntity> checkpointResults)
+  {
+    this.checkpointResults = checkpointResults;
+  }
+
+
+  public List<CompetitorTimeAllowanceEntity> getTimeAllowances ()
+  {
+    return this.timeAllowances;
+  }
+  
+  public void setTimeAllowances (List<CompetitorTimeAllowanceEntity> timeAllowances)
+  {
+    this.timeAllowances = timeAllowances;
   }
 
 

@@ -7,4 +7,5 @@ public record CompetitorEntryResponse(
     String driverFirstName,
     String driverLastName,
     String navigatorFirstName,
-    String navigatorLastName) {}
+    String navigatorLastName,
+    boolean hasTelemetry) {}

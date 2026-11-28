@@ -8,6 +8,9 @@ import com.rallyapp.rallymaster.entity.RouteInstructionEntity;
 import com.rallyapp.rallymaster.entity.RallyConfigurationEntity;
 import com.rallyapp.rallymaster.competition.CompetitionAuthenticationService;
 import com.rallyapp.rallymaster.competition.RallyEntryManagementService;
+import com.rallyapp.rallymaster.competition.CompetitorTelemetryViewService;
+import com.rallyapp.rallymaster.competition.CompetitionResultsViewService;
+import com.rallyapp.rallymaster.competition.CompetitionScoringResolutionService;
 import com.rallyapp.rallymaster.service.ServiceException;
 import com.rallyapp.rallymaster.service.RouteTimingPlanCalculationService;
 import com.rallyapp.rallymaster.persistence.RouteTimingPlanPersistence;
@@ -48,18 +51,27 @@ public class ExternalRouteRestImpl
   private final RouteTimingPlanCalculationService routeTimingPlanCalculationService;
   private final RouteTimingPlanPersistence routeTimingPlanPersistence;
   private final RallyConfigurationPersistence rallyConfigurationPersistence;
+  private final CompetitorTelemetryViewService competitorTelemetryViewService;
+  private final CompetitionResultsViewService competitionResultsViewService;
+  private final CompetitionScoringResolutionService competitionScoringResolutionService;
 
   public ExternalRouteRestImpl(
       CompetitionAuthenticationService competitionAuthenticationService,
       RallyEntryManagementService rallyEntryManagementService,
       RouteTimingPlanCalculationService routeTimingPlanCalculationService,
       RouteTimingPlanPersistence routeTimingPlanPersistence,
-      RallyConfigurationPersistence rallyConfigurationPersistence) {
+      RallyConfigurationPersistence rallyConfigurationPersistence,
+      CompetitorTelemetryViewService competitorTelemetryViewService,
+      CompetitionResultsViewService competitionResultsViewService,
+      CompetitionScoringResolutionService competitionScoringResolutionService) {
     this.competitionAuthenticationService = competitionAuthenticationService;
     this.rallyEntryManagementService = rallyEntryManagementService;
     this.routeTimingPlanCalculationService = routeTimingPlanCalculationService;
     this.routeTimingPlanPersistence = routeTimingPlanPersistence;
     this.rallyConfigurationPersistence = rallyConfigurationPersistence;
+    this.competitorTelemetryViewService = competitorTelemetryViewService;
+    this.competitionResultsViewService = competitionResultsViewService;
+    this.competitionScoringResolutionService = competitionScoringResolutionService;
   }
 
   @GetMapping("/{routeId}/timing-plan")
@@ -117,6 +129,66 @@ public class ExternalRouteRestImpl
       @PathVariable Long routeId) {
     try {
       return ResponseEntity.ok(rallyEntryManagementService.listForRoute(routeId));
+    } catch (AccessDeniedException ex) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (NoSuchElementException ex) {
+      return ResponseEntity.notFound().build();
+    }
+  }
+
+  /** Current server-authoritative scores for every registered team on a route. */
+  @GetMapping("/{routeId}/results")
+  @Override
+  public ResponseEntity<CompetitionResultsViewResponse> getCompetitionResults(
+      @PathVariable Long routeId) {
+    try {
+      return ResponseEntity.ok(competitionResultsViewService.viewForRoute(routeId));
+    } catch (AccessDeniedException ex) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (NoSuchElementException ex) {
+      return ResponseEntity.notFound().build();
+    }
+  }
+
+  @PutMapping("/{routeId}/results/{resultId}/resolution")
+  @Override
+  public ResponseEntity<Void> resolveCompetitionResult(@PathVariable Long routeId,
+      @PathVariable Long resultId, @RequestBody CompetitionCheckpointResolutionRequest request) {
+    try {
+      competitionScoringResolutionService.resolve(routeId, resultId, request);
+      return ResponseEntity.noContent().build();
+    } catch (AccessDeniedException ex) { return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (NoSuchElementException ex) { return ResponseEntity.notFound().build();
+    } catch (IllegalArgumentException | IllegalStateException ex) { return ResponseEntity.badRequest().build(); }
+  }
+
+  @DeleteMapping("/{routeId}/results/{resultId}/resolution")
+  @Override
+  public ResponseEntity<Void> clearCompetitionResultResolution(@PathVariable Long routeId,
+      @PathVariable Long resultId) {
+    try {
+      competitionScoringResolutionService.clear(routeId, resultId);
+      return ResponseEntity.noContent().build();
+    } catch (AccessDeniedException ex) { return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (NoSuchElementException ex) { return ResponseEntity.notFound().build(); }
+  }
+
+  @PostMapping("/{routeId}/results/finalize")
+  @Override
+  public ResponseEntity<Void> finalizeCompetitionResults(@PathVariable Long routeId) {
+    try {
+      competitionScoringResolutionService.finalizeRoute(routeId);
+      return ResponseEntity.noContent().build();
+    } catch (AccessDeniedException ex) { return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (IllegalStateException ex) { return ResponseEntity.badRequest().build(); }
+  }
+
+  @GetMapping("/{routeId}/competitors/{entryId}/telemetry")
+  @Override
+  public ResponseEntity<CompetitorTelemetryViewResponse> getCompetitorTelemetry(
+      @PathVariable Long routeId, @PathVariable Long entryId) {
+    try {
+      return ResponseEntity.ok(competitorTelemetryViewService.viewForRoute(routeId, entryId));
     } catch (AccessDeniedException ex) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     } catch (NoSuchElementException ex) {

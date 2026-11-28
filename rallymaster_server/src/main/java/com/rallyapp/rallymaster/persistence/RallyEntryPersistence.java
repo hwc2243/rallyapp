@@ -12,4 +12,10 @@ public interface RallyEntryPersistence extends BaseRallyEntryPersistence<RallyEn
 	RallyEntryEntity findFirstByRouteAndPrimaryDeviceId(
 		@Param("routeId") Long routeId,
 		@Param("deviceId") String deviceId);
+
+	@Query("select entry from RallyEntry entry where entry.route.id = :routeId "
+		+ "and entry.backupDeviceId = :deviceId")
+	RallyEntryEntity findFirstByRouteAndBackupDeviceId(
+		@Param("routeId") Long routeId,
+		@Param("deviceId") String deviceId);
 } 

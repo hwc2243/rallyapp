@@ -56,18 +56,59 @@ void main() {
 
     expect(scores[10]?.points, 4); // floor(3.599 / .6) is 5, capped at 4.
   });
+
+  test('resets time allowance at a restart for the next segment', () {
+    final package = CompetitionRoutePackage(
+      routeId: 1,
+      rallyId: 1,
+      timingPlanVersion: 1,
+      carZeroStartEpochMillis: baseTime,
+      timeZone: 'America/New_York',
+      distanceUnit: 'MILES',
+      scoringUnit: 'SECONDS',
+      carStartIntervalMillis: 0,
+      maximumCheckpointScore: 100,
+      acquisitionRadiusMeters: 150,
+      checkpoints: [
+        checkpoint(id: 10, position: 2, arrival: baseTime + 120000),
+        checkpoint(
+          id: 20,
+          position: 3,
+          arrival: baseTime + 180000,
+          type: 'RESTART',
+        ),
+        checkpoint(id: 30, position: 4, arrival: baseTime + 240000),
+      ],
+    );
+
+    final scores = service.calculate(
+      routePackage: package,
+      carNumber: 0,
+      crossings: [
+        crossing(10, baseTime + 120000),
+        crossing(30, baseTime + 240000),
+      ],
+      allowances: const [
+        TimeAllowance(millis: 30000, effectiveAfterRoutePosition: 2),
+      ],
+    );
+
+    expect(scores[10]?.points, 0);
+    expect(scores[30]?.points, 0);
+  });
 }
 
 CompetitionCheckpoint checkpoint({
   required int id,
   required int position,
   required int arrival,
+  String type = 'TIMED_CONTROL',
 }) => CompetitionCheckpoint(
   id: id,
   number: id,
   routePosition: position,
   segmentNumber: 1,
-  type: 'TIMED_CONTROL',
+  type: type,
   name: null,
   latitude: 40,
   longitude: -75,

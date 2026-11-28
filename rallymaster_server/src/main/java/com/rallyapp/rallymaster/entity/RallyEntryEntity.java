@@ -4,6 +4,8 @@ package com.rallyapp.rallymaster.entity;
 import com.rallyapp.rallymaster.entity.base.BaseRallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RallyEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
+import com.rallyapp.rallymaster.entity.CompetitorCheckpointResultEntity;
+import com.rallyapp.rallymaster.entity.CompetitorTimeAllowanceEntity;
 import com.rallyapp.rallymaster.model.RallyEntry;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Inheritance;
@@ -27,7 +29,8 @@ import java.io.Serializable;
 )
 public class RallyEntryEntity
     extends BaseRallyEntryEntity
-    implements RallyEntry<RallyEntity, RouteEntity>, Serializable
+    implements RallyEntry<RallyEntity, RouteEntity, CompetitorCheckpointResultEntity,
+        CompetitorTimeAllowanceEntity>, Serializable
 {
 	public RallyEntryEntity ()
 	{

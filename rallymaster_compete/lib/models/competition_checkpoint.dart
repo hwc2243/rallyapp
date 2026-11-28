@@ -43,4 +43,19 @@ class CompetitionCheckpoint {
   final double? distance;
   final String? notes;
   final int? carZeroIdealArrivalEpochMillis;
+
+  Map<String, dynamic> toJson() => {
+    'checkpointId': id,
+    'checkpointNumber': number,
+    'routePosition': routePosition,
+    'segmentNumber': segmentNumber,
+    'checkpointType': type,
+    'name': name,
+    'latitude': latitude,
+    'longitude': longitude,
+    'heading': heading,
+    'distance': distance,
+    'notes': notes,
+    'carZeroIdealArrivalEpochMillis': carZeroIdealArrivalEpochMillis,
+  };
 }

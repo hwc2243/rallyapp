@@ -123,6 +123,17 @@ public class RouteTimingPlanCalculationServiceImpl
         segmentOffset += Math.round(delta / speed * MILLIS_PER_HOUR);
       }
 
+      boolean restart = item instanceof CheckpointEntity checkpoint
+          && checkpoint.getCheckpointType() == CheckpointCheckpointType.RESTART;
+      // A restart is a scheduled control: its car-zero time is always the
+      // next whole minute, rather than the fractional-minute travel arrival.
+      // Keep the stored segment offset consistent with that published time.
+      long idealArrival = segmentStart + segmentOffset;
+      if (restart) {
+        idealArrival = roundUpToMinute(idealArrival);
+        segmentOffset = idealArrival - segmentStart;
+      }
+
       RouteTimingPointEntity point = new RouteTimingPointEntity();
       point.setOrganizationId(route.getOrganizationId());
       point.setRouteTimingPlan(plan);
@@ -130,7 +141,7 @@ public class RouteTimingPlanCalculationServiceImpl
       point.setSegmentNumber(segmentNumber);
       point.setSegmentOffsetMillis(segmentOffset);
       point.setCarZeroSegmentStartEpochMillis(segmentStart);
-      point.setCarZeroIdealArrivalEpochMillis(segmentStart + segmentOffset);
+      point.setCarZeroIdealArrivalEpochMillis(idealArrival);
       points.add(point);
 
       if (item instanceof RouteInstructionEntity instruction) {
@@ -143,10 +154,9 @@ public class RouteTimingPlanCalculationServiceImpl
           segmentOffset += instruction.getTransitDurationMillis();
         }
       }
-      if (item instanceof CheckpointEntity checkpoint
-          && checkpoint.getCheckpointType() == CheckpointCheckpointType.RESTART) {
+      if (restart) {
         long restartInterval = effectiveRestartInterval(route, configuration);
-        segmentStart = roundUpToMinute(segmentStart + segmentOffset + restartInterval);
+        segmentStart = roundUpToMinute(idealArrival + restartInterval);
         segmentNumber++;
         segmentOffset = 0L;
         lastDistance = 0.0;

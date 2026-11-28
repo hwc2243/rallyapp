@@ -15,6 +15,8 @@ class DiscoveredRally {
   final int id;
   final String name;
   final String date;
+
+  Map<String, dynamic> toJson() => {'rallyId': id, 'name': name, 'date': date};
 }
 
 class DiscoveredRoute {
@@ -28,4 +30,6 @@ class DiscoveredRoute {
 
   final int id;
   final String name;
+
+  Map<String, dynamic> toJson() => {'routeId': id, 'name': name};
 }

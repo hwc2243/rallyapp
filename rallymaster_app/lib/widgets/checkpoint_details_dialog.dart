@@ -52,6 +52,7 @@ class _CheckpointDetailsDialogState extends State<CheckpointDetailsDialog> {
   late String _checkpointType;
 
   bool get _isEditing => widget.initialValue != null;
+  bool get _isStart => _checkpointType == 'START';
 
   @override
   void initState() {
@@ -126,12 +127,13 @@ class _CheckpointDetailsDialogState extends State<CheckpointDetailsDialog> {
                 'Longitude',
                 validator: (value) => _validateRange(value, -180, 180),
               ),
-              _numberField(
-                _headingController,
-                'Heading (degrees)',
-                decimal: false,
-                validator: (value) => _validateRange(value, 0, 359),
-              ),
+              if (!_isStart)
+                _numberField(
+                  _headingController,
+                  'Heading (degrees)',
+                  decimal: false,
+                  validator: (value) => _validateRange(value, 0, 359),
+                ),
               _numberField(
                 _distanceController,
                 'Distance (mi)',
@@ -202,7 +204,7 @@ class _CheckpointDetailsDialogState extends State<CheckpointDetailsDialog> {
         position: widget.position,
         latitude: double.parse(_latitudeController.text),
         longitude: double.parse(_longitudeController.text),
-        heading: int.parse(_headingController.text) % 360,
+        heading: _isStart ? null : int.parse(_headingController.text) % 360,
         distance: double.parse(_distanceController.text),
         notes: _nullable(_notesController.text),
         organizationId: widget.organizationId,

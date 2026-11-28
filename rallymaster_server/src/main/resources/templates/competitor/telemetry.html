@@ -25,22 +25,13 @@
     <p class="small text-body-secondary mt-2 mb-0">Paths include only readings within the checkpoint heading cone that were eligible for intercept calculation. Checkpoints without a heading show no cone.</p>
     <section class="card border-0 shadow-sm mt-4"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>Checkpoint</th><th>Crossed at</th><th>Speed</th><th>Heading</th><th>Closest distance</th><th>Samples</th></tr></thead>
-      <tbody>
-        <tr th:each="record : ${telemetry}">
-          <td th:text="|${record.checkpoint.checkpointNumber} - ${record.checkpoint.checkpointType}|">1 - TIMED_CONTROL</td>
-          <td th:text="${record.occurredAt}">Time</td>
-          <td th:text="${record.interceptSpeed}">0</td>
-          <td th:text="${record.interceptHeading}">0</td>
-          <td th:text="${record.closestDistanceMeters}">0</td>
-          <td th:text="${record.data.size()}">0</td>
-        </tr>
-        <tr th:if="${telemetry.isEmpty()}"><td colspan="6" class="text-center text-body-secondary py-4">No telemetry was recorded for this competitor.</td></tr>
-      </tbody>
+      <tbody id="checkpoint-table-body"></tbody>
     </table></div></section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script th:inline="javascript">
     const telemetry = JSON.parse(/*[[${telemetryJson}]]*/ '[]');
+    const checkpoints = JSON.parse(/*[[${checkpointsJson}]]*/ '[]');
     const acquisitionRadius = /*[[${acquisitionRadiusMeters}]]*/ 150;
     const map = L.map('telemetry-map');
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
@@ -49,6 +40,11 @@
     const colorFor = type => typeColors[type] || '#6c757d';
     const outlineFor = type => type === 'OFFCOURSE_CONTROL' ? '#7a5a00' : colorFor(type);
     const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+    const formatTime = value => {
+      if (!value) return '—'; const time = new Date(value); if (Number.isNaN(time.getTime())) return '—';
+      const pad = (number, width = 2) => String(number).padStart(width, '0');
+      return `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}.${pad(time.getMilliseconds(), 3)}`;
+    };
     const headingMatches = (expected, actual) => {
       if (expected === null || expected === undefined) return true;
       if (actual === null || actual === undefined || actual < 0) return false;
@@ -61,29 +57,50 @@
       const targetLongitude = longitude + Math.atan2(Math.sin(bearingRadians) * Math.sin(angular) * Math.cos(latitude), Math.cos(angular) - Math.sin(latitude) * Math.sin(targetLatitude));
       return [targetLatitude * 180 / Math.PI, targetLongitude * 180 / Math.PI];
     };
-    telemetry.forEach((record, index) => {
-      if (record.checkpointLatitude == null || record.checkpointLongitude == null) return;
-      const color = colorFor(record.checkpointType), outline = outlineFor(record.checkpointType), checkpoint = [record.checkpointLatitude, record.checkpointLongitude];
-      const checkpointLabel = `Checkpoint ${record.checkpointNumber ?? '—'}${record.checkpointName ? `: ${escapeHtml(record.checkpointName)}` : ''} - ${escapeHtml(record.checkpointType ?? '—')}`;
-      L.circleMarker(checkpoint, { radius: 8, color:outline, fillColor: color, fillOpacity: .9 }).addTo(map).bindPopup(`<strong>${checkpointLabel}</strong><br>${escapeHtml(record.occurredAt)}`);
+    const tableRows = new Map();
+    const selectCheckpoint = (checkpoint, marker) => {
+      const row = tableRows.get(checkpoint.checkpointId);
+      document.querySelectorAll('#checkpoint-table-body tr').forEach(value => value.classList.remove('table-primary'));
+      if (row) { row.classList.add('table-primary'); row.scrollIntoView({behavior:'smooth', block:'nearest'}); }
+      if (marker && checkpoint.latitude != null && checkpoint.longitude != null) map.flyTo([checkpoint.latitude, checkpoint.longitude], Math.max(map.getZoom(), 16));
+    };
+    checkpoints.forEach(checkpointValue => {
+      if (checkpointValue.latitude == null || checkpointValue.longitude == null) return;
+      const record = telemetry.find(value => value.checkpointId === checkpointValue.checkpointId);
+      const color = colorFor(checkpointValue.checkpointType), outline = outlineFor(checkpointValue.checkpointType), checkpoint = [checkpointValue.latitude, checkpointValue.longitude];
+      const checkpointLabel = `Checkpoint ${checkpointValue.checkpointNumber ?? '—'}${checkpointValue.checkpointName ? `: ${escapeHtml(checkpointValue.checkpointName)}` : ''} - ${escapeHtml(checkpointValue.checkpointType ?? '—')}`;
+      const marker = L.circleMarker(checkpoint, { radius: 8, color:outline, fillColor: color, fillOpacity: .9 }).addTo(map).bindPopup(`<strong>${checkpointLabel}</strong>${record ? `<br>${formatTime(record.occurredAt)}` : '<br>No uploaded telemetry'}`);
+      marker.on('click', () => selectCheckpoint(checkpointValue, true));
       L.circle(checkpoint, { radius: acquisitionRadius, color:outline, weight: 1, fillOpacity: .03, dashArray: '4 4' }).addTo(map);
       bounds.extend(checkpoint);
-      const labelBearing = record.checkpointHeading ?? 0;
+      const labelBearing = checkpointValue.heading ?? 0;
       const labelPosition = destination(checkpoint[0], checkpoint[1], labelBearing, acquisitionRadius + 35);
       L.marker(labelPosition, { interactive:false, icon: L.divIcon({ className:'checkpoint-label', html:`<span style="color:${outline}">${checkpointLabel}</span>`, iconSize:null, iconAnchor:[0,12] }) }).addTo(map);
       bounds.extend(labelPosition);
-      if (record.checkpointHeading !== null && record.checkpointHeading !== undefined) {
-        const cone = [checkpoint]; for (let heading = record.checkpointHeading - 60; heading <= record.checkpointHeading + 60; heading += 4) cone.push(destination(checkpoint[0], checkpoint[1], heading, acquisitionRadius)); cone.push(checkpoint);
+      if (checkpointValue.heading !== null && checkpointValue.heading !== undefined) {
+        const cone = [checkpoint]; for (let heading = checkpointValue.heading - 60; heading <= checkpointValue.heading + 60; heading += 4) cone.push(destination(checkpoint[0], checkpoint[1], heading, acquisitionRadius)); cone.push(checkpoint);
         L.polygon(cone, { color:outline, weight: 1, fillColor: color, fillOpacity: .08 }).addTo(map);
       }
-      const usedSamples = (record.samples || []).filter(sample => headingMatches(record.checkpointHeading, sample.heading));
+      const usedSamples = (record?.samples || []).filter(sample => headingMatches(checkpointValue.heading, sample.heading));
       const path = usedSamples.map(sample => [sample.latitude, sample.longitude]);
-      if (path.length) { L.polyline(path, { color:outline, weight: 4, opacity: .8 }).addTo(map); path.forEach(point => bounds.extend(point)); }
-      if (record.interceptLatitude != null && record.interceptLongitude != null) {
+      if (path.length) {
+        L.polyline(path, { color:outline, weight: 4, opacity: .8 }).addTo(map);
+        usedSamples.forEach(sample => L.circleMarker([sample.latitude, sample.longitude], { radius:4, color:outline, weight:1, fillColor:color, fillOpacity:.95 }).addTo(map).bindPopup(`<strong>Captured telemetry point</strong><br>${escapeHtml(sample.capturedAt)}`));
+        path.forEach(point => bounds.extend(point));
+      }
+      if (record?.interceptLatitude != null && record?.interceptLongitude != null) {
         const intercept = [record.interceptLatitude, record.interceptLongitude]; bounds.extend(intercept);
-        L.marker(intercept, { icon: L.divIcon({ className: '', html: `<span style="display:block;width:18px;height:18px;border-radius:50%;background:${color};border:3px solid ${outline};box-shadow:0 1px 4px #333"></span>`, iconSize:[18,18], iconAnchor:[9,9] }) }).addTo(map).bindPopup(`<strong>Calculated intercept</strong><br>${checkpointLabel}<br>Time: ${escapeHtml(record.occurredAt)}<br>Speed: ${Number(record.interceptSpeed).toFixed(2)} m/s<br>Heading: ${Number(record.interceptHeading).toFixed(1)}°<br>Accuracy: ${Number(record.interceptAccuracy).toFixed(1)} m<br>Closest distance: ${Number(record.closestDistanceMeters).toFixed(1)} m`);
+        L.marker(intercept, { icon: L.divIcon({ className: '', html: `<span style="display:block;width:18px;height:18px;border-radius:50%;background:${color};border:3px solid ${outline};box-shadow:0 1px 4px #333"></span>`, iconSize:[18,18], iconAnchor:[9,9] }) }).addTo(map).bindPopup(`<strong>Calculated intercept</strong><br>${checkpointLabel}<br>Time: ${formatTime(record.occurredAt)}<br>Speed: ${Number(record.interceptSpeed).toFixed(2)} m/s<br>Heading: ${Number(record.interceptHeading).toFixed(1)}°<br>Accuracy: ${Number(record.interceptAccuracy).toFixed(1)} m<br>Closest distance: ${Number(record.closestDistanceMeters).toFixed(1)} m`);
       }
     });
+    const tableBody = document.getElementById('checkpoint-table-body');
+    checkpoints.forEach(checkpoint => {
+      const record = telemetry.find(value => value.checkpointId === checkpoint.checkpointId);
+      const row = document.createElement('tr'); row.style.cursor = checkpoint.latitude == null ? 'default' : 'pointer';
+      row.innerHTML = `<td>${escapeHtml(`Checkpoint ${checkpoint.checkpointNumber ?? '—'} - ${checkpoint.checkpointType ?? '—'}`)}</td><td>${formatTime(record?.occurredAt)}</td><td>${record?.interceptSpeed == null ? '—' : Number(record.interceptSpeed).toFixed(2)}</td><td>${record?.interceptHeading == null ? '—' : Number(record.interceptHeading).toFixed(1)}</td><td>${record?.closestDistanceMeters == null ? '—' : Number(record.closestDistanceMeters).toFixed(1)}</td><td>${record?.samples?.length ?? 0}</td>`;
+      row.addEventListener('click', () => selectCheckpoint(checkpoint, true)); tableRows.set(checkpoint.checkpointId, row); tableBody.appendChild(row);
+    });
+    if (!checkpoints.length) tableBody.innerHTML = '<tr><td colspan="6" class="text-center text-body-secondary py-4">This route has no checkpoints.</td></tr>';
     const fit = () => bounds.isValid() ? map.fitBounds(bounds.pad(.12)) : map.setView([39.8283, -98.5795], 4);
     document.getElementById('fit-map').addEventListener('click', fit); fit();
   </script>

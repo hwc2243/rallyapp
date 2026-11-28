@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Route · RallyMaster</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link th:href="@{/css/rallymaster-theme.css}" rel="stylesheet">
+</head><body class="bg-body-tertiary"><div th:replace="~{fragments/layout :: navbar}"></div>
+<main class="container py-4"><div class="row justify-content-center"><div class="col-lg-8 col-xl-7">
+  <a class="small text-decoration-none" th:href="@{/rally/{rallyId}/routes(rallyId=${rally.id})}">← Routes</a><h1 class="h2 mt-2">Route details</h1><p class="text-body-secondary" th:text="${rally.name}">Rally</p>
+  <section class="card border-0 shadow-sm"><div class="card-body p-4"><dl class="row mb-0">
+    <dt class="col-sm-4">Name</dt><dd class="col-sm-8" th:text="${route.name}">Route</dd>
+    <dt class="col-sm-4">Description</dt><dd class="col-sm-8" th:text="${#strings.isEmpty(route.description) ? '—' : route.description}">—</dd>
+    <dt class="col-sm-4">Status</dt><dd class="col-sm-8" th:text="${route.status}">PLAN</dd>
+    <dt class="col-sm-4">Time zone</dt><dd class="col-sm-8" th:text="${route.timeZone}">America/New_York</dd>
+    <dt class="col-sm-4">Car-zero start</dt><dd class="col-sm-8" th:text="${carZeroStartLocal}">—</dd>
+    <dt class="col-sm-4">Maximum checkpoint score</dt><dd class="col-sm-8" th:text="${route.maximumCheckpointScore}">—</dd>
+    <dt class="col-sm-4">Default speed</dt><dd class="col-sm-8" th:text="${route.defaultSpeed == null ? '—' : route.defaultSpeed}">—</dd>
+    <dt class="col-sm-4">Restart interval</dt><dd class="col-sm-8" th:text="${#strings.isEmpty(restartInterval) ? '—' : restartInterval}">—</dd>
+    <dt class="col-sm-4">Default pause</dt><dd class="col-sm-8" th:text="${#strings.isEmpty(defaultPauseDuration) ? '—' : defaultPauseDuration}">—</dd>
+  </dl></div></section>
+</div></div></main></body></html>

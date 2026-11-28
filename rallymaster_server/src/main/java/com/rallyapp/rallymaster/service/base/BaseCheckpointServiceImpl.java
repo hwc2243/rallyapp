@@ -5,6 +5,7 @@ import com.rallyapp.rallymaster.dto.CheckpointDTO;
 import com.rallyapp.rallymaster.entity.base.BaseCheckpointEntity;
 import com.rallyapp.rallymaster.entity.CheckpointEntity;
 import com.rallyapp.rallymaster.model.CheckpointCheckpointType;
+import com.rallyapp.rallymaster.model.RouteItemItemType;
 import com.rallyapp.rallymaster.persistence.base.BaseCheckpointPersistence;
 import com.rallyapp.rallymaster.persistence.CheckpointPersistence;
 import com.rallyapp.rallymaster.service.event.CrudOperation;

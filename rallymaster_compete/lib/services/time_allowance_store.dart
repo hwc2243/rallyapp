@@ -5,11 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/time_allowance.dart';
 
 class TimeAllowanceStore {
-  static String _key(int routeId) => 'time_allowances_route_$routeId';
+  static String _key(int routeId, String runId) => runId == 'legacy-$routeId'
+      ? 'time_allowances_route_$routeId'
+      : 'time_allowances_route_${routeId}_run_$runId';
 
-  Future<List<TimeAllowance>> load(int routeId) async {
+  Future<List<TimeAllowance>> load(int routeId, String runId) async {
     final encoded = (await SharedPreferences.getInstance()).getString(
-      _key(routeId),
+      _key(routeId, runId),
     );
     if (encoded == null) return const [];
     try {
@@ -21,9 +23,13 @@ class TimeAllowanceStore {
     }
   }
 
-  Future<void> save(int routeId, Iterable<TimeAllowance> allowances) async {
+  Future<void> save(
+    int routeId,
+    String runId,
+    Iterable<TimeAllowance> allowances,
+  ) async {
     await (await SharedPreferences.getInstance()).setString(
-      _key(routeId),
+      _key(routeId, runId),
       jsonEncode(allowances.map((allowance) => allowance.toJson()).toList()),
     );
   }

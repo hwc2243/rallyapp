@@ -2,6 +2,7 @@ package com.rallyapp.rallymaster.controller;
 
 import com.rallyapp.rallymaster.api.external.CompetitorEntryResponse;
 import com.rallyapp.rallymaster.competition.RallyEntryManagementService;
+import com.rallyapp.rallymaster.competition.CompetitorTelemetryViewService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rallyapp.rallymaster.entity.CompetitorTelemetryDataEntity;
 import com.rallyapp.rallymaster.entity.CompetitorTelemetryEntity;
@@ -43,6 +44,7 @@ public class CompetitorController {
   private final CompetitorTelemetryPersistence competitorTelemetryPersistence;
   private final RallyConfigurationPersistence rallyConfigurationPersistence;
   private final ObjectMapper objectMapper;
+  private final CompetitorTelemetryViewService competitorTelemetryViewService;
 
   public CompetitorController(
       RallyService rallyService,
@@ -50,13 +52,15 @@ public class CompetitorController {
       RallyEntryManagementService rallyEntryManagementService,
       CompetitorTelemetryPersistence competitorTelemetryPersistence,
       RallyConfigurationPersistence rallyConfigurationPersistence,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      CompetitorTelemetryViewService competitorTelemetryViewService) {
     this.rallyService = rallyService;
     this.routeService = routeService;
     this.rallyEntryManagementService = rallyEntryManagementService;
     this.competitorTelemetryPersistence = competitorTelemetryPersistence;
     this.rallyConfigurationPersistence = rallyConfigurationPersistence;
     this.objectMapper = objectMapper;
+    this.competitorTelemetryViewService = competitorTelemetryViewService;
   }
 
   @GetMapping
@@ -94,6 +98,9 @@ public class CompetitorController {
     model.put("competitor", competitor);
     model.put("timeZone", timeZone.getId());
     model.put("telemetry", telemetry);
+    var telemetryView = competitorTelemetryViewService.viewForRoute(routeId, entryId);
+    model.put("checkpoints", telemetryView.checkpoints());
+    model.put("checkpointsJson", objectMapper.writeValueAsString(telemetryView.checkpoints()));
     model.put("telemetryJson", objectMapper.writeValueAsString(
         telemetry.stream().map(value -> TelemetryMapValue.from(value, timeZone)).toList()));
     model.put("acquisitionRadiusMeters", configuration == null

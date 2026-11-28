@@ -59,22 +59,25 @@ public class CompetitionTelemetryUploadService {
       throw new CompetitionAuthenticationException();
     }
 
-    int accepted = 0;
-    int alreadyUploaded = 0;
+    // Validate the complete replacement payload before removing prior
+    // diagnostic evidence. A failed upload must leave the last usable set
+    // intact. One upload represents the route's current telemetry snapshot.
     for (var record : request.checkpoints()) {
       validate(record);
+    }
+    competitorTelemetryDataPersistence.deleteForRouteEntry(
+        entry.getOrganizationId(), entry.getId(), routeId);
+    competitorTelemetryPersistence.deleteForRouteEntry(
+        entry.getOrganizationId(), entry.getId(), routeId);
+
+    int accepted = 0;
+    for (var record : request.checkpoints()) {
       CheckpointEntity checkpoint = checkpointPersistence.findById(record.checkpointId())
           .orElseThrow(() -> new CompetitionTelemetryException("Checkpoint was not found."));
       if (checkpoint.getRoute() == null || !routeId.equals(checkpoint.getRoute().getId())) {
         throw new CompetitionTelemetryException("Checkpoint does not belong to the selected route.");
       }
       var occurredAt = record.occurredAt().atZone(ZoneOffset.UTC).toLocalDateTime();
-      if (competitorTelemetryPersistence
-          .findFirstByOrganizationIdAndRallyEntryIdAndCheckpointIdAndOccurredAt(
-              entry.getOrganizationId(), entry.getId(), checkpoint.getId(), occurredAt) != null) {
-        alreadyUploaded++;
-        continue;
-      }
       CompetitorTelemetryEntity telemetry = new CompetitorTelemetryEntity();
       telemetry.setRallyEntry(entry);
       telemetry.setRoute(route);
@@ -106,7 +109,7 @@ public class CompetitionTelemetryUploadService {
       competitorTelemetryDataPersistence.saveAll(samples);
       accepted++;
     }
-    return new CompetitionTelemetryUploadResponse(accepted, alreadyUploaded);
+    return new CompetitionTelemetryUploadResponse(accepted, 0);
   }
 
   private static void validate(CompetitionTelemetryUploadRequest.CheckpointTelemetryRecord record) {

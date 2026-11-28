@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/discovered_rally.dart';
 import '../services/competition_api_client.dart';
 import '../services/competition_device_identity.dart';
-import 'downloaded_checkpoints_screen.dart';
+import 'scoring_screen.dart';
 import 'registration_screen.dart';
 
 class SelectDiscoveredRouteScreen extends StatefulWidget {
@@ -47,7 +47,7 @@ class _SelectDiscoveredRouteScreenState
           MaterialPageRoute<void>(
             // The existing server registration is authoritative for the car
             // number used in all score calculations.
-            builder: (_) => DownloadedCheckpointsScreen(
+            builder: (_) => ScoringScreen(
               rally: widget.rally,
               route: route,
               carNumber: existingRegistration.carNumber,

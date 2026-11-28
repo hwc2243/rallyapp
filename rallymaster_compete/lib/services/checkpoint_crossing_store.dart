@@ -5,11 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/checkpoint_crossing.dart';
 
 class CheckpointCrossingStore {
-  static String _key(int routeId) => 'checkpoint_crossings_route_$routeId';
+  static String _key(int routeId, String runId) => runId == 'legacy-$routeId'
+      ? 'checkpoint_crossings_route_$routeId'
+      : 'checkpoint_crossings_route_${routeId}_run_$runId';
 
-  Future<Map<int, CheckpointCrossing>> load(int routeId) async {
+  Future<Map<int, CheckpointCrossing>> load(int routeId, String runId) async {
     final encoded = (await SharedPreferences.getInstance()).getString(
-      _key(routeId),
+      _key(routeId, runId),
     );
     if (encoded == null) return {};
     try {
@@ -24,12 +26,16 @@ class CheckpointCrossingStore {
     }
   }
 
-  Future<void> save(int routeId, Iterable<CheckpointCrossing> crossings) async {
+  Future<void> save(
+    int routeId,
+    String runId,
+    Iterable<CheckpointCrossing> crossings,
+  ) async {
     final encoded = jsonEncode(
       crossings.map((crossing) => crossing.toJson()).toList(),
     );
     await (await SharedPreferences.getInstance()).setString(
-      _key(routeId),
+      _key(routeId, runId),
       encoded,
     );
   }

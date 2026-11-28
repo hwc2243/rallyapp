@@ -10,6 +10,7 @@ import '../providers/rally_provider.dart';
 import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 import 'create_route_screen.dart';
+import 'rally_route_details_screen.dart';
 
 class SelectRouteScreen extends StatefulWidget {
   const SelectRouteScreen({
@@ -303,6 +304,18 @@ class _SelectRouteScreenState extends State<SelectRouteScreen> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
+                            IconButton(
+                              tooltip: 'View route',
+                              icon: const Icon(Icons.visibility_outlined),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => RouteDetailsScreen(
+                                    rally: widget.rally,
+                                    route: route,
+                                  ),
+                                ),
+                              ),
+                            ),
                             IconButton(
                               tooltip: 'Edit route',
                               icon: const Icon(Icons.edit_outlined),

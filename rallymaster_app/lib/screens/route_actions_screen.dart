@@ -10,6 +10,7 @@ import '../providers/rally_provider.dart';
 import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 import 'competitors_screen.dart';
+import 'competition_results_screen.dart';
 import 'plan_screen.dart';
 import 'route_view_screen.dart';
 
@@ -80,6 +81,16 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
   Future<void> _openCompetitors() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       builder: (_) => CompetitorsScreen(
+        session: widget.session,
+        route: _route,
+        accessToken: widget.accessToken,
+      ),
+    ),
+  );
+
+  Future<void> _openResults() => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => CompetitionResultsScreen(
         session: widget.session,
         route: _route,
         accessToken: widget.accessToken,
@@ -335,6 +346,12 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
                 ),
               ],
               if (isActive) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _publishing ? null : _openResults,
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('Current results'),
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _publishing ? null : _openCompetitors,

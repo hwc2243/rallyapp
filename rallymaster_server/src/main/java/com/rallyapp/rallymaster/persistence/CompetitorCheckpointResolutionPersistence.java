@@ -1,0 +1,8 @@
+package com.rallyapp.rallymaster.persistence;
+
+import com.rallyapp.rallymaster.entity.CompetitorCheckpointResolutionEntity;
+import com.rallyapp.rallymaster.persistence.base.BaseCompetitorCheckpointResolutionPersistence;
+
+public interface CompetitorCheckpointResolutionPersistence extends BaseCompetitorCheckpointResolutionPersistence<CompetitorCheckpointResolutionEntity,Long>
+{
+} 

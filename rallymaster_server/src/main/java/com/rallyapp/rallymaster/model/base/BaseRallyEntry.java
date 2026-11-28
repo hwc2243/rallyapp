@@ -1,5 +1,7 @@
 package com.rallyapp.rallymaster.model.base;
 
+import com.rallyapp.rallymaster.model.CompetitorCheckpointResult;
+import com.rallyapp.rallymaster.model.CompetitorTimeAllowance;
 import com.rallyapp.rallymaster.model.Rally;
 import com.rallyapp.rallymaster.model.Route;
 import java.io.Serializable;
@@ -7,7 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-public interface BaseRallyEntry<RALLY, ROUTE>
+public interface BaseRallyEntry<RALLY, ROUTE, COMPETITORCHECKPOINTRESULT, COMPETITORTIMEALLOWANCE>
  extends Multitenant, Serializable
 { 
   public Long getId ();
@@ -53,5 +55,13 @@ public interface BaseRallyEntry<RALLY, ROUTE>
   public ROUTE getRoute ();
   public void setRoute (ROUTE route);
   
+
+  public List<COMPETITORCHECKPOINTRESULT> getCheckpointResults ();
+  public void setCheckpointResults (List<COMPETITORCHECKPOINTRESULT> checkpointResults);
+
+
+  public List<COMPETITORTIMEALLOWANCE> getTimeAllowances ();
+  public void setTimeAllowances (List<COMPETITORTIMEALLOWANCE> timeAllowances);
+
 
 }

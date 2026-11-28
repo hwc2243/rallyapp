@@ -7,6 +7,7 @@ class CompetitorEntry {
     required this.driverLastName,
     required this.navigatorFirstName,
     required this.navigatorLastName,
+    required this.hasTelemetry,
   });
 
   factory CompetitorEntry.fromJson(Map<String, dynamic> json) =>
@@ -17,6 +18,7 @@ class CompetitorEntry {
         driverLastName: json['driverLastName'] as String?,
         navigatorFirstName: json['navigatorFirstName'] as String?,
         navigatorLastName: json['navigatorLastName'] as String?,
+        hasTelemetry: json['hasTelemetry'] as bool? ?? false,
       );
 
   final int entryId;
@@ -25,6 +27,7 @@ class CompetitorEntry {
   final String? driverLastName;
   final String? navigatorFirstName;
   final String? navigatorLastName;
+  final bool hasTelemetry;
 
   String get driverName => _fullName(driverFirstName, driverLastName);
   String get navigatorName => _fullName(navigatorFirstName, navigatorLastName);

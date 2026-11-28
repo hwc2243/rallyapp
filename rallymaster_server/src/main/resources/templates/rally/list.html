@@ -36,6 +36,9 @@
               <td th:text="${rally.description}">Rally description</td>
               <td th:text="${rally.date}">Rally date</td>
               <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary me-1"
+                   th:href="@{/rally/{rallyId}/view(rallyId=${rally.id})}"
+                   aria-label="View rally" title="View rally"><i class="bi bi-eye" aria-hidden="true"></i></a>
                 <a class="btn btn-sm btn-outline-secondary me-1"
                    th:href="@{/rally/{rallyId}/edit(rallyId=${rally.id})}"
                    aria-label="Edit rally" title="Edit rally"><i class="bi bi-pencil" aria-hidden="true"></i></a>

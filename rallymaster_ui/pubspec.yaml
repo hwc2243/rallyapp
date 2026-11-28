@@ -17,3 +17,5 @@ flutter:
   assets:
     - assets/sounds/park_chime.wav
     - assets/sounds/reverse_beep.wav
+    - assets/sounds/checkpoint_ding.wav
+    - assets/sounds/finish_tada.wav

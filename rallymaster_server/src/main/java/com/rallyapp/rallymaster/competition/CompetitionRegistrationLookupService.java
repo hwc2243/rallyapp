@@ -9,7 +9,7 @@ import com.rallyapp.rallymaster.persistence.RoutePersistence;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Resolves an existing primary-device registration when an app is resumed. */
+/** Resolves an existing primary or paired-backup registration when an app is resumed. */
 @Service
 public class CompetitionRegistrationLookupService {
   private final RallyEntryPersistence rallyEntryPersistence;
@@ -29,8 +29,10 @@ public class CompetitionRegistrationLookupService {
     if (route == null || route.getStatus() != RouteStatus.ACTIVE || route.getRally() == null) {
       return null;
     }
-    RallyEntryEntity entry =
-        rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
+    RallyEntryEntity entry = rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
+    if (entry == null) {
+      entry = rallyEntryPersistence.findFirstByRouteAndBackupDeviceId(routeId, deviceId);
+    }
     if (entry == null) return null;
     return new CompetitionRegistrationResponse(
         entry.getId(), route.getRally().getId(), route.getId(), entry.getCarNumber());

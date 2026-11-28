@@ -1,0 +1,8 @@
+package com.rallyapp.rallymaster.service;
+
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointResolutionDTO;
+import com.rallyapp.rallymaster.service.base.BaseCompetitorCheckpointResolutionService;
+
+public interface CompetitorCheckpointResolutionService extends BaseCompetitorCheckpointResolutionService<CompetitorCheckpointResolutionDTO,Long>
+{
+}

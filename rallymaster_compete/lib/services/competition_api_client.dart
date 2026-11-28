@@ -6,6 +6,7 @@ import '../models/competition_checkpoint.dart';
 import '../models/checkpoint_crossing.dart';
 import '../models/discovered_rally.dart';
 import '../models/competition_route_package.dart';
+import '../models/pending_result_submission.dart';
 
 class CompetitionApiClient {
   CompetitionApiClient({http.Client? client})
@@ -137,6 +138,46 @@ class CompetitionApiClient {
     );
   }
 
+  Future<CompetitionBackupPairing> createBackupPairing({
+    required int entryId,
+    required String deviceId,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl).resolve(
+        '/api/compete/registrations/$entryId/backup-pairing',
+      ),
+      headers: {'Accept': 'application/json', 'X-Competition-Device-Id': deviceId},
+    );
+    if (response.statusCode != 200) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+    return CompetitionBackupPairing.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<CompetitionBackupPairing> redeemBackupPairing({
+    required String pairingCode,
+    required String deviceId,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl).resolve(
+        '/api/compete/registrations/backup-pairings/redeem',
+      ),
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'pairingCode': pairingCode, 'deviceId': deviceId}),
+    );
+    if (response.statusCode != 200) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+    return CompetitionBackupPairing.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   Future<List<CompetitionCheckpoint>> downloadCheckpoints({
     required int routeId,
     required String deviceId,
@@ -195,39 +236,101 @@ class CompetitionApiClient {
       },
       body: jsonEncode({
         'checkpoints': crossings
-            .map(
-              (crossing) => {
-                'checkpointId': crossing.checkpointId,
-                'occurredAt': crossing.occurredAt.toUtc().toIso8601String(),
-                'interceptLatitude': crossing.interceptLatitude,
-                'interceptLongitude': crossing.interceptLongitude,
-                'interceptHeading': crossing.heading,
-                'interceptSpeed': crossing.speed,
-                'interceptAccuracy': crossing.accuracyMeters,
-                'closestDistanceMeters': crossing.closestDistanceMeters,
-                'samples': crossing.samples
-                    .map((sample) => sample.toJson())
-                    .toList(growable: false),
-              },
-            )
+            .where((crossing) => crossing.isFinal)
+            .map(_telemetryRecord)
+            .whereType<Map<String, Object?>>()
             .toList(growable: false),
       }),
     );
     if (response.statusCode != 201) {
-      throw CompetitionApiException(response.statusCode);
+      throw CompetitionApiException(response.statusCode, response.body);
     }
     return CompetitionTelemetryUploadResult.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
   }
 
+  Future<String> submitResult({
+    required int routeId,
+    required String deviceId,
+    required PendingResultSubmission result,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/results'),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-Competition-Device-Id': deviceId,
+      },
+      body: jsonEncode({
+        'submissionId': result.submissionId,
+        'checkpointId': result.checkpointId,
+        'actualArrival': result.actualArrival.toUtc().toIso8601String(),
+        'timingPlanVersion': result.timingPlanVersion,
+        'calculationVersion': '1',
+        'clientExpectedArrivalEpochMillis': result.expectedArrival
+            .toUtc()
+            .millisecondsSinceEpoch,
+        'clientAppliedTaMillis': result.appliedTaMillis,
+        'clientVarianceMillis': result.varianceMillis,
+        'clientPoints': result.points,
+        'clientResult': result.result,
+      }),
+    );
+    if (response.statusCode != 200)
+      throw CompetitionApiException(response.statusCode, response.body);
+    return (jsonDecode(response.body) as Map<String, dynamic>)['status']
+        as String;
+  }
+
+  Map<String, Object?>? _telemetryRecord(CheckpointCrossing crossing) {
+    if (!_finiteAll([
+      crossing.interceptLatitude,
+      crossing.interceptLongitude,
+      crossing.heading,
+      crossing.speed,
+      crossing.accuracyMeters,
+      crossing.closestDistanceMeters,
+    ]))
+      return null;
+    final samples = crossing.samples
+        .where(
+          (sample) => _finiteAll([
+            sample.latitude,
+            sample.longitude,
+            sample.heading,
+            sample.speed,
+            sample.accuracy,
+            sample.distanceToCheckpointMeters,
+          ]),
+        )
+        .map((sample) => sample.toJson())
+        .toList(growable: false);
+    if (samples.isEmpty) return null;
+    return {
+      'checkpointId': crossing.checkpointId,
+      'occurredAt': crossing.occurredAt.toUtc().toIso8601String(),
+      'interceptLatitude': crossing.interceptLatitude,
+      'interceptLongitude': crossing.interceptLongitude,
+      'interceptHeading': crossing.heading,
+      'interceptSpeed': crossing.speed,
+      'interceptAccuracy': crossing.accuracyMeters,
+      'closestDistanceMeters': crossing.closestDistanceMeters,
+      'samples': samples,
+    };
+  }
+
+  bool _finiteAll(Iterable<double> values) =>
+      values.every((value) => value.isFinite);
+
   void dispose() => _client.close();
 }
 
 class CompetitionApiException implements Exception {
-  const CompetitionApiException(this.statusCode);
+  const CompetitionApiException(this.statusCode, [this.responseBody]);
 
   final int statusCode;
+  final String? responseBody;
 
   @override
   String toString() => 'Competition API request failed ($statusCode).';
@@ -258,6 +361,43 @@ class CompetitionRegistration {
 
   final int entryId;
   final int carNumber;
+}
+
+class CompetitionBackupPairing {
+  const CompetitionBackupPairing({
+    required this.entryId,
+    required this.rallyId,
+    required this.rallyName,
+    required this.rallyDate,
+    required this.routeId,
+    required this.routeName,
+    required this.carNumber,
+    this.pairingCode,
+    this.expiresAtEpochMillis,
+  });
+
+  factory CompetitionBackupPairing.fromJson(Map<String, dynamic> json) =>
+      CompetitionBackupPairing(
+        entryId: (json['entryId'] as num).toInt(),
+        rallyId: (json['rallyId'] as num).toInt(),
+        rallyName: json['rallyName'] as String? ?? 'Unnamed rally',
+        rallyDate: json['rallyDate'] as String? ?? '',
+        routeId: (json['routeId'] as num).toInt(),
+        routeName: json['routeName'] as String? ?? 'Unnamed route',
+        carNumber: (json['carNumber'] as num).toInt(),
+        pairingCode: json['pairingCode'] as String?,
+        expiresAtEpochMillis: (json['expiresAtEpochMillis'] as num?)?.toInt(),
+      );
+
+  final int entryId;
+  final int rallyId;
+  final String rallyName;
+  final String rallyDate;
+  final int routeId;
+  final String routeName;
+  final int carNumber;
+  final String? pairingCode;
+  final int? expiresAtEpochMillis;
 }
 
 class CompetitionTelemetryUploadResult {

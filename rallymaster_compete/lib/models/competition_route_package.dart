@@ -12,6 +12,7 @@ class CompetitionRoutePackage {
     required this.scoringUnit,
     required this.carStartIntervalMillis,
     required this.maximumCheckpointScore,
+    this.rallySpeed,
     required this.acquisitionRadiusMeters,
     required this.checkpoints,
   });
@@ -28,6 +29,7 @@ class CompetitionRoutePackage {
     scoringUnit: json['scoringUnit'] as String?,
     carStartIntervalMillis: (json['carStartIntervalMillis'] as num?)?.toInt(),
     maximumCheckpointScore: (json['maximumCheckpointScore'] as num?)?.toInt(),
+    rallySpeed: (json['rallySpeed'] as num?)?.toDouble(),
     acquisitionRadiusMeters:
         (json['checkpointAcquisitionRadiusMeters'] as num?)?.toDouble() ??
         150.0,
@@ -48,6 +50,24 @@ class CompetitionRoutePackage {
   final String? scoringUnit;
   final int? carStartIntervalMillis;
   final int? maximumCheckpointScore;
+  final double? rallySpeed;
   final double acquisitionRadiusMeters;
   final List<CompetitionCheckpoint> checkpoints;
+
+  Map<String, dynamic> toJson() => {
+    'routeId': routeId,
+    'rallyId': rallyId,
+    'timingPlanVersion': timingPlanVersion,
+    'carZeroStartEpochMillis': carZeroStartEpochMillis,
+    'timeZone': timeZone,
+    'distanceUnit': distanceUnit,
+    'scoringUnit': scoringUnit,
+    'carStartIntervalMillis': carStartIntervalMillis,
+    'maximumCheckpointScore': maximumCheckpointScore,
+    'rallySpeed': rallySpeed,
+    'checkpointAcquisitionRadiusMeters': acquisitionRadiusMeters,
+    'checkpoints': checkpoints
+        .map((checkpoint) => checkpoint.toJson())
+        .toList(),
+  };
 }

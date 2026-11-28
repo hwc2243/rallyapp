@@ -5,6 +5,7 @@ import com.rallyapp.rallymaster.dto.OrganizationDTO;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
 import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
+import com.rallyapp.rallymaster.persistence.CompetitorTelemetryPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
 import com.rallyapp.rallymaster.spring.SessionContext;
 import java.util.Comparator;
@@ -24,12 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class RallyEntryManagementService {
   private final RallyEntryPersistence rallyEntryPersistence;
   private final RoutePersistence routePersistence;
+  private final CompetitorTelemetryPersistence telemetryPersistence;
 
   public RallyEntryManagementService(
       RallyEntryPersistence rallyEntryPersistence,
-      RoutePersistence routePersistence) {
+      RoutePersistence routePersistence,
+      CompetitorTelemetryPersistence telemetryPersistence) {
     this.rallyEntryPersistence = rallyEntryPersistence;
     this.routePersistence = routePersistence;
+    this.telemetryPersistence = telemetryPersistence;
   }
 
   @Transactional(readOnly = true)
@@ -118,7 +122,9 @@ public class RallyEntryManagementService {
         entry.getDriverFirstName(),
         entry.getDriverLastName(),
         entry.getNavigatorFirstName(),
-        entry.getNavigatorLastName());
+        entry.getNavigatorLastName(),
+        telemetryPersistence.existsByOrganizationIdAndRallyEntry_Id(
+            entry.getOrganizationId(), entry.getId()));
   }
 
   private static boolean isBlank(String value) {

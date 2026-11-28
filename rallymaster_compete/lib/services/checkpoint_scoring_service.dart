@@ -25,16 +25,29 @@ class CheckpointScoringService {
     final maximumScore = routePackage.maximumCheckpointScore;
     final scores = <int, CheckpointScore>{};
 
-    for (final checkpoint in routePackage.checkpoints) {
+    var segmentStartPosition = 0;
+    final checkpoints = List.of(routePackage.checkpoints)
+      ..sort(
+        (left, right) =>
+            (left.routePosition ?? 0).compareTo(right.routePosition ?? 0),
+      );
+    for (final checkpoint in checkpoints) {
+      final position = checkpoint.routePosition ?? 0;
+      if (checkpoint.type == 'RESTART') {
+        // Time allowances are scoped to one timing segment.
+        segmentStartPosition = position;
+        continue;
+      }
       if (checkpoint.type != 'TIMED_CONTROL') continue;
       final crossing = crossingByCheckpoint[checkpoint.id];
       final carZeroArrival = checkpoint.carZeroIdealArrivalEpochMillis;
       if (crossing == null || carZeroArrival == null) continue;
 
-      final position = checkpoint.routePosition ?? 0;
       final applicableTaMillis = allowanceList
           .where(
-            (allowance) => allowance.effectiveAfterRoutePosition < position,
+            (allowance) =>
+                allowance.effectiveAfterRoutePosition >= segmentStartPosition &&
+                allowance.effectiveAfterRoutePosition < position,
           )
           .fold<int>(0, (total, allowance) => total + allowance.millis);
       final expectedMillis =

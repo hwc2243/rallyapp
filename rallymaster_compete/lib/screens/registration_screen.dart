@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/discovered_rally.dart';
 import '../services/competition_api_client.dart';
 import '../services/competition_device_identity.dart';
-import 'downloaded_checkpoints_screen.dart';
+import 'scoring_screen.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({
@@ -90,7 +90,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => DownloadedCheckpointsScreen(
+            builder: (_) => ScoringScreen(
               rally: widget.rally,
               route: widget.route,
               carNumber: registration.carNumber,

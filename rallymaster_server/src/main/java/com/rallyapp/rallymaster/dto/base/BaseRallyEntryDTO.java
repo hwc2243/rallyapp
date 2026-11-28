@@ -1,6 +1,8 @@
 package com.rallyapp.rallymaster.dto.base;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointResultDTO;
+import com.rallyapp.rallymaster.dto.CompetitorTimeAllowanceDTO;
 import com.rallyapp.rallymaster.dto.RallyDTO;
 import com.rallyapp.rallymaster.dto.RallyEntryDTO;
 import com.rallyapp.rallymaster.dto.RouteDTO;
@@ -35,6 +37,8 @@ implements Multitenant,  Serializable
   protected Long rallyId;
 
   protected Long routeId;
+
+
 
 
   protected BaseRallyEntryDTO () {
@@ -174,6 +178,8 @@ implements Multitenant,  Serializable
   {
     this.routeId = routeId;
   }
+
+
 
 
     @Override

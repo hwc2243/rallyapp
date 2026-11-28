@@ -73,6 +73,13 @@ public class RallyController {
     return "rally/form";
   }
 
+  @GetMapping("/{rallyId}/view")
+  public String view(@PathVariable Long rallyId, ModelMap model) throws ServiceException {
+    model.put("rally", getRally(rallyId));
+    populateSettings(model, rallyId);
+    return "rally/view";
+  }
+
   @PostMapping("/{rallyId}")
   public String update(@PathVariable Long rallyId, @ModelAttribute("rally") RallyDTO rally,
       BindingResult errors, @RequestParam String distanceUnit, @RequestParam String scoringUnit,

@@ -1,6 +1,8 @@
 package com.rallyapp.rallymaster.service.base;
 
 import com.rallyapp.rallymaster.dto.base.BaseRallyEntryDTO;
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointResultDTO;
+import com.rallyapp.rallymaster.dto.CompetitorTimeAllowanceDTO;
 import com.rallyapp.rallymaster.dto.RallyEntryDTO;
 import com.rallyapp.rallymaster.entity.base.BaseRallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
@@ -103,6 +105,24 @@ public abstract class BaseRallyEntryServiceImpl<D extends RallyEntryDTO & Multit
   {
     return toDtos(baseRallyEntryPersistence.findByOrganizationIdAndRoute_Id(tenantDiscriminator.getOrganizationId(), routeId));
   }
+  @Override
+  public Collection<CompetitorCheckpointResultDTO> getCheckpointResults (ID id) throws ServiceException
+  {
+    Optional<E> optional = baseRallyEntryPersistence.findById(id);
+    if (optional.isPresent() && !hasAccess(optional.get())) {
+      throw new ServiceException("Access denied for rallyEntry with id = " + id);
+    }
+    return optional.isEmpty() ? null : toCheckpointResultsDtos(optional.get());
+  }
+  @Override
+  public Collection<CompetitorTimeAllowanceDTO> getTimeAllowances (ID id) throws ServiceException
+  {
+    Optional<E> optional = baseRallyEntryPersistence.findById(id);
+    if (optional.isPresent() && !hasAccess(optional.get())) {
+      throw new ServiceException("Access denied for rallyEntry with id = " + id);
+    }
+    return optional.isEmpty() ? null : toTimeAllowancesDtos(optional.get());
+  }
   
   @Override
   @Transactional
@@ -137,4 +157,6 @@ public abstract class BaseRallyEntryServiceImpl<D extends RallyEntryDTO & Multit
 
   protected abstract D toDto (E entity);
   protected abstract List<D> toDtos (List<E> entities);
+  protected abstract Collection<CompetitorCheckpointResultDTO> toCheckpointResultsDtos (E entity);
+  protected abstract Collection<CompetitorTimeAllowanceDTO> toTimeAllowancesDtos (E entity);
 }

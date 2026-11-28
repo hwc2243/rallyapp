@@ -6,6 +6,7 @@ import '../models/rally_dto.dart';
 import '../models/route_dto.dart';
 import '../network/service_builder_http_client.dart';
 import '../providers/external_api_client.dart';
+import '../providers/rally_provider.dart';
 import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 
@@ -46,7 +47,10 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
   void initState() {
     super.initState();
     final route = widget.initialRoute;
-    if (route == null) return;
+    if (route == null) {
+      _loadRallyDefaults();
+      return;
+    }
     _nameController.text = route.name ?? '';
     _descriptionController.text = route.description ?? '';
     _timeZoneController.text = route.timeZone ?? 'America/New_York';
@@ -62,6 +66,39 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
       _carZeroStart = DateTime.fromMillisecondsSinceEpoch(
         route.carZeroStartEpochMillis!,
       );
+    }
+  }
+
+  Future<void> _loadRallyDefaults() async {
+    final rallyId = widget.rally.serverId;
+    if (rallyId == null) return;
+    final tenant = TenantDiscriminatorProvider()
+      ..setOrganizationId(widget.session.organizationId);
+    final client = ServiceBuilderHttpClient(
+      baseUrl: ExternalApiClient.defaultApiBaseUrl,
+      headersProvider: () async => {
+        'Authorization': 'Bearer ${await widget.accessToken()}',
+      },
+    );
+    final provider = RallyProvider(httpClient: client, tenantProvider: tenant);
+    try {
+      final settings = await provider.getSettings(rallyId);
+      if (!mounted) return;
+      setState(() {
+        _defaultSpeedController.text = settings.defaultSpeed?.toString() ?? '';
+        _restartIntervalController.text = _formatDuration(
+          settings.defaultRestartIntervalMillis,
+        );
+        _defaultPauseController.text = _formatDuration(
+          settings.defaultPauseDurationMillis,
+        );
+      });
+    } catch (_) {
+      // Route creation remains available if optional rally defaults cannot load.
+    } finally {
+      provider.dispose();
+      tenant.dispose();
+      client.client.close();
     }
   }
 

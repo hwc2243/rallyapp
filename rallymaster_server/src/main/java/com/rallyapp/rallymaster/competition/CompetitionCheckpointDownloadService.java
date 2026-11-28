@@ -48,8 +48,7 @@ public class CompetitionCheckpointDownloadService {
     }
     RouteEntity route = routePersistence.findById(routeId)
         .orElseThrow(CompetitionAuthenticationException::new);
-    if (route.getStatus() != RouteStatus.ACTIVE
-        || rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId) == null) {
+    if (route.getStatus() != RouteStatus.ACTIVE || registeredEntry(routeId, deviceId) == null) {
       throw new CompetitionAuthenticationException();
     }
     return checkpointPersistence.findAllForRoute(routeId).stream()
@@ -94,6 +93,7 @@ public class CompetitionCheckpointDownloadService {
         configuration.getCarStartIntervalMillis(),
         route.getMaximumCheckpointScore() == null
             ? configuration.getMaximumCheckpointScore() : route.getMaximumCheckpointScore(),
+        route.getDefaultSpeed(),
         configuration.getCheckpointAcquisitionRadiusMeters(),
         checkpoints);
   }
@@ -104,11 +104,16 @@ public class CompetitionCheckpointDownloadService {
     }
     RouteEntity route = routePersistence.findById(routeId)
         .orElseThrow(CompetitionAuthenticationException::new);
-    if (route.getStatus() != RouteStatus.ACTIVE
-        || rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId) == null) {
+    if (route.getStatus() != RouteStatus.ACTIVE || registeredEntry(routeId, deviceId) == null) {
       throw new CompetitionAuthenticationException();
     }
     return route;
+  }
+
+  private RallyEntryEntity registeredEntry(Long routeId, String deviceId) {
+    RallyEntryEntity entry = rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
+    return entry != null ? entry
+        : rallyEntryPersistence.findFirstByRouteAndBackupDeviceId(routeId, deviceId);
   }
 
   private CompetitionCheckpointResponse toResponse(

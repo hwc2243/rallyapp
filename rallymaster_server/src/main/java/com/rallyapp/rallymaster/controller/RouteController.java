@@ -10,6 +10,8 @@ import com.rallyapp.rallymaster.model.RouteItemItemType;
 import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
 import com.rallyapp.rallymaster.competition.CompetitionAuthenticationService;
+import com.rallyapp.rallymaster.competition.CompetitionResultsViewService;
+import com.rallyapp.rallymaster.competition.CompetitionScoringResolutionService;
 import com.rallyapp.rallymaster.entity.RouteTimingPlanEntity;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
 import com.rallyapp.rallymaster.persistence.RouteTimingPlanPersistence;
@@ -52,6 +54,8 @@ public class RouteController {
   private final RouteTimingPlanCalculationService routeTimingPlanCalculationService;
   private final RouteTimingPlanPersistence routeTimingPlanPersistence;
   private final CompetitionAuthenticationService competitionAuthenticationService;
+  private final CompetitionResultsViewService competitionResultsViewService;
+  private final CompetitionScoringResolutionService competitionScoringResolutionService;
 
   public RouteController(
       RallyService rallyService,
@@ -61,7 +65,9 @@ public class RouteController {
       RallyConfigurationPersistence rallyConfigurationPersistence,
       RouteTimingPlanCalculationService routeTimingPlanCalculationService,
       RouteTimingPlanPersistence routeTimingPlanPersistence,
-      CompetitionAuthenticationService competitionAuthenticationService) {
+      CompetitionAuthenticationService competitionAuthenticationService,
+      CompetitionResultsViewService competitionResultsViewService,
+      CompetitionScoringResolutionService competitionScoringResolutionService) {
     this.rallyService = rallyService;
     this.routeService = routeService;
     this.routeInstructionService = routeInstructionService;
@@ -70,6 +76,8 @@ public class RouteController {
     this.routeTimingPlanCalculationService = routeTimingPlanCalculationService;
     this.routeTimingPlanPersistence = routeTimingPlanPersistence;
     this.competitionAuthenticationService = competitionAuthenticationService;
+    this.competitionResultsViewService = competitionResultsViewService;
+    this.competitionScoringResolutionService = competitionScoringResolutionService;
   }
 
   @GetMapping
@@ -124,6 +132,15 @@ public class RouteController {
     return "route/form";
   }
 
+  @GetMapping("/{routeId}/view")
+  public String viewRoute(@PathVariable Long rallyId, @PathVariable Long routeId, ModelMap model)
+      throws ServiceException {
+    RallyDTO rally = rally(rallyId);
+    RouteDTO route = route(rallyId, routeId);
+    populateRouteForm(model, rally, route, formatStart(route));
+    return "route/view";
+  }
+
   @PostMapping("/{routeId}/settings")
   public String updateRoute(
       @PathVariable Long rallyId,
@@ -172,29 +189,34 @@ public class RouteController {
   }
 
   private RouteDTO latestRouteDefaults(Long rallyId) throws ServiceException {
+    var settings = rallyConfigurationPersistence.findFirstByRally_Id(rallyId);
+    RouteDTO defaults = new RouteDTO();
+    defaults.setTimeZone("America/New_York");
+    defaults.setRestartIntervalMillis(0L);
+    if (settings != null) {
+      defaults.setDefaultSpeed(settings.getDefaultSpeed());
+      defaults.setRestartIntervalMillis(settings.getDefaultRestartIntervalMillis());
+      defaults.setDefaultPauseDurationMillis(settings.getDefaultPauseDurationMillis());
+    }
     return routeService.findByRallyId(rallyId).stream()
         .max(Comparator.comparing(RouteDTO::getId, Comparator.nullsLast(Comparator.naturalOrder())))
         .map(source -> {
-          RouteDTO copy = new RouteDTO();
-          copy.setDefaultSpeed(source.getDefaultSpeed());
-          copy.setRestartIntervalMillis(source.getRestartIntervalMillis());
-          copy.setDefaultPauseDurationMillis(source.getDefaultPauseDurationMillis());
-          copy.setTimeZone(source.getTimeZone());
-          copy.setCarZeroStartEpochMillis(source.getCarZeroStartEpochMillis());
-          copy.setMaximumCheckpointScore(source.getMaximumCheckpointScore());
-          return copy;
-        }).orElseGet(() -> {
-          RouteDTO defaults = new RouteDTO();
-          defaults.setTimeZone("America/New_York");
-          defaults.setRestartIntervalMillis(0L);
-          var settings = rallyConfigurationPersistence.findFirstByRally_Id(rallyId);
-          if (settings != null) {
-            defaults.setDefaultSpeed(settings.getDefaultSpeed());
-            defaults.setRestartIntervalMillis(settings.getDefaultRestartIntervalMillis());
-            defaults.setDefaultPauseDurationMillis(settings.getDefaultPauseDurationMillis());
+          // A previous route supplies route-specific schedule values, but
+          // rally defaults remain the source for speed/restart/pause.
+          defaults.setTimeZone(source.getTimeZone());
+          defaults.setCarZeroStartEpochMillis(source.getCarZeroStartEpochMillis());
+          defaults.setMaximumCheckpointScore(source.getMaximumCheckpointScore());
+          if (settings == null || settings.getDefaultSpeed() == null) {
+            defaults.setDefaultSpeed(source.getDefaultSpeed());
+          }
+          if (settings == null || settings.getDefaultRestartIntervalMillis() == null) {
+            defaults.setRestartIntervalMillis(source.getRestartIntervalMillis());
+          }
+          if (settings == null || settings.getDefaultPauseDurationMillis() == null) {
+            defaults.setDefaultPauseDurationMillis(source.getDefaultPauseDurationMillis());
           }
           return defaults;
-        });
+        }).orElse(defaults);
   }
 
   private void applySchedule(RouteDTO route, String localStart, String restartInterval,
@@ -333,6 +355,38 @@ public class RouteController {
     return "route/timing-plan";
   }
 
+  /** Live server-authoritative standings, including teams that have not scored yet. */
+  @GetMapping("/{routeId}/results")
+  public String viewResults(@PathVariable Long rallyId, @PathVariable Long routeId,
+      ModelMap model) throws ServiceException {
+    model.put("rally", rally(rallyId));
+    model.put("route", route(rallyId, routeId));
+    model.put("results", competitionResultsViewService.viewForRoute(routeId));
+    return "route/results";
+  }
+
+  @PostMapping("/{routeId}/results/{resultId}/resolution/clear")
+  public String clearResultResolution(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long resultId, RedirectAttributes redirect) throws ServiceException {
+    route(rallyId, routeId);
+    competitionScoringResolutionService.clear(routeId, resultId);
+    redirect.addFlashAttribute("success", "Resolution cleared; server calculation restored.");
+    return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
+  }
+
+  @PostMapping("/{routeId}/results/finalize")
+  public String finalizeResults(@PathVariable Long rallyId, @PathVariable Long routeId,
+      RedirectAttributes redirect) throws ServiceException {
+    route(rallyId, routeId);
+    try {
+      competitionScoringResolutionService.finalizeRoute(routeId);
+      redirect.addFlashAttribute("success", "Results finalized. The route is complete.");
+    } catch (IllegalStateException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
+  }
+
   @PostMapping("/{routeId}/publish")
   public String publish(@PathVariable Long rallyId, @PathVariable Long routeId,
       @RequestParam(required = false) String eventPassword, RedirectAttributes redirect)
@@ -436,6 +490,9 @@ public class RouteController {
     ensurePlanning(rallyId, routeId);
     if (checkpoint.getId() == null && !checkpointAllowed(routeId)) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Checkpoints cannot be added while a free zone or transit is open.");
+    }
+    if (checkpoint.getCheckpointType() == CheckpointCheckpointType.START) {
+      checkpoint.setHeading(null);
     }
     validateCheckpoint(checkpoint, bindingResult);
     if (bindingResult.hasErrors()) {

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'models/competition_session.dart';
 import 'screens/find_rally_screen.dart';
+import 'screens/scoring_screen.dart';
+import 'services/competition_session_store.dart';
 import 'widgets/rallymaster_compete_about_dialog.dart';
 
 void main() => runApp(const RallyMasterCompeteApp());
@@ -16,7 +19,125 @@ class RallyMasterCompeteApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffff6b1a)),
       useMaterial3: true,
     ),
-    home: const CompeteHomeScreen(),
+    home: const CompetitionSessionGate(),
+  );
+}
+
+/// Resolves the saved in-progress route before showing normal event discovery.
+/// The store discards only stale session pointers; score evidence remains local.
+class CompetitionSessionGate extends StatefulWidget {
+  const CompetitionSessionGate({super.key});
+
+  @override
+  State<CompetitionSessionGate> createState() => _CompetitionSessionGateState();
+}
+
+class _CompetitionSessionGateState extends State<CompetitionSessionGate> {
+  final _sessionStore = CompetitionSessionStore();
+  CompetitionSession? _session;
+  var _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSession();
+  }
+
+  Future<void> _loadSession() async {
+    final session = await _sessionStore.loadActive();
+    if (mounted) {
+      setState(() {
+        _session = session;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _startNew() async {
+    await _sessionStore.clear();
+    if (mounted) setState(() => _session = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final session = _session;
+    if (session == null) return const CompeteHomeScreen();
+    return _ResumeCompetitionScreen(session: session, onStartNew: _startNew);
+  }
+}
+
+class _ResumeCompetitionScreen extends StatelessWidget {
+  const _ResumeCompetitionScreen({
+    required this.session,
+    required this.onStartNew,
+  });
+
+  final CompetitionSession session;
+  final Future<void> Function() onStartNew;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Resume competition?')),
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(
+                Icons.flag_outlined,
+                size: 64,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Continue your saved route?',
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${session.rally.name}\n${session.route.name}\nCar ${session.carNumber}',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ScoringScreen(
+                      rally: session.rally,
+                      route: session.route,
+                      carNumber: session.carNumber,
+                      initialSession: session,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Continue route'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: onStartNew,
+                icon: const Icon(Icons.add_road_outlined),
+                label: const Text('Start new route'),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Starting a new route keeps the saved telemetry and scoring evidence for later review.',
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 

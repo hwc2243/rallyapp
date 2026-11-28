@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.rallyapp.rallymaster.competition.CompetitionBackupPairingService;
 
 @RestController
 @RequestMapping("/api/compete/registrations")
@@ -20,13 +21,39 @@ public class CompetitionRegistrationRest {
   private final com.rallyapp.rallymaster.competition.CompetitionRegistrationLookupService
       competitionRegistrationLookupService;
   private final CompetitionRegistrationService competitionRegistrationService;
+  private final CompetitionBackupPairingService competitionBackupPairingService;
 
   public CompetitionRegistrationRest(
       CompetitionRegistrationService competitionRegistrationService,
+      CompetitionBackupPairingService competitionBackupPairingService,
       com.rallyapp.rallymaster.competition.CompetitionRegistrationLookupService
           competitionRegistrationLookupService) {
     this.competitionRegistrationService = competitionRegistrationService;
+    this.competitionBackupPairingService = competitionBackupPairingService;
     this.competitionRegistrationLookupService = competitionRegistrationLookupService;
+  }
+
+  @PostMapping("/{entryId}/backup-pairing")
+  public ResponseEntity<CompetitionBackupPairingResponse> createBackupPairing(
+      @PathVariable Long entryId,
+      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+    try {
+      return ResponseEntity.ok(competitionBackupPairingService.create(entryId, deviceId));
+    } catch (CompetitionAuthenticationException ex) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    } catch (CompetitionRegistrationException ex) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+  }
+
+  @PostMapping("/backup-pairings/redeem")
+  public ResponseEntity<CompetitionBackupPairingResponse> redeemBackupPairing(
+      @RequestBody CompetitionBackupPairingRequest request) {
+    try {
+      return ResponseEntity.ok(competitionBackupPairingService.redeem(request));
+    } catch (CompetitionRegistrationException ex) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
   }
 
   @GetMapping("/routes/{routeId}")

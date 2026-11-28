@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-public interface RallyEntry<RALLY, ROUTE> extends BaseRallyEntry<RALLY, ROUTE>
+public interface RallyEntry<RALLY, ROUTE, COMPETITORCHECKPOINTRESULT, COMPETITORTIMEALLOWANCE>
+    extends BaseRallyEntry<RALLY, ROUTE, COMPETITORCHECKPOINTRESULT, COMPETITORTIMEALLOWANCE>
 { 
 }

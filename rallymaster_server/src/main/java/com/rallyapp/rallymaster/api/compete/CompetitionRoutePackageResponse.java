@@ -16,6 +16,7 @@ public record CompetitionRoutePackageResponse(
     String scoringUnit,
     Long carStartIntervalMillis,
     Long maximumCheckpointScore,
+    Double rallySpeed,
     Double checkpointAcquisitionRadiusMeters,
     List<CompetitionCheckpointResponse> checkpoints) {
 }

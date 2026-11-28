@@ -7,6 +7,7 @@ import '../network/service_builder_http_client.dart';
 import '../providers/external_api_client.dart';
 import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
+import 'competitor_telemetry_screen.dart';
 
 /// Lists and manages the competitor teams registered for the selected route.
 class CompetitorsScreen extends StatefulWidget {
@@ -206,18 +207,39 @@ class _CompetitorsScreenState extends State<CompetitorsScreen> {
         DataCell(Text(competitor.driverName)),
         DataCell(Text(competitor.navigatorName)),
         DataCell(
-          IconButton(
-            tooltip: 'Delete car ${competitor.carNumber ?? ''}',
-            onPressed: _deletingEntryId == null
-                ? () => _deleteCompetitor(competitor)
-                : null,
-            icon: deleting
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.delete_outline),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: competitor.hasTelemetry
+                    ? 'View telemetry'
+                    : 'View checkpoints and telemetry',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CompetitorTelemetryScreen(
+                      session: widget.session,
+                      route: widget.route,
+                      competitor: competitor,
+                      accessToken: widget.accessToken,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.map_outlined),
+              ),
+              IconButton(
+                tooltip: 'Delete car ${competitor.carNumber ?? ''}',
+                onPressed: _deletingEntryId == null
+                    ? () => _deleteCompetitor(competitor)
+                    : null,
+                icon: deleting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline),
+              ),
+            ],
           ),
         ),
       ],

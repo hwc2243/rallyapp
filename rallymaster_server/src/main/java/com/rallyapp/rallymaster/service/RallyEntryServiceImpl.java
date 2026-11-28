@@ -1,6 +1,8 @@
 package com.rallyapp.rallymaster.service;
 
 import com.rallyapp.rallymaster.dto.RallyEntryDTO;
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointResultDTO;
+import com.rallyapp.rallymaster.dto.CompetitorTimeAllowanceDTO;
 import com.rallyapp.rallymaster.entity.RallyEntity;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
@@ -47,6 +49,18 @@ public class RallyEntryServiceImpl
   
   protected List<RallyEntryDTO> toDtos (List<RallyEntryEntity> entities) {
     return rallyEntryMapper.toDtos(entities);
+  }
+
+  @Override
+  protected Collection<CompetitorCheckpointResultDTO> toCheckpointResultsDtos(
+      RallyEntryEntity entity) {
+    return rallyEntryMapper.checkpointResultsToDtos(entity.getCheckpointResults());
+  }
+
+  @Override
+  protected Collection<CompetitorTimeAllowanceDTO> toTimeAllowancesDtos(
+      RallyEntryEntity entity) {
+    return rallyEntryMapper.timeAllowancesToDtos(entity.getTimeAllowances());
   }
 
 }
