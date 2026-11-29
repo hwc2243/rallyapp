@@ -4,9 +4,11 @@ import com.rallyapp.rallymaster.api.compete.CompetitionCheckpointResponse;
 import com.rallyapp.rallymaster.api.compete.CompetitionRoutePackageResponse;
 import com.rallyapp.rallymaster.entity.CheckpointEntity;
 import com.rallyapp.rallymaster.entity.RallyConfigurationEntity;
+import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
 import com.rallyapp.rallymaster.entity.RouteTimingPlanEntity;
 import com.rallyapp.rallymaster.entity.RouteTimingPointEntity;
+import com.rallyapp.rallymaster.model.CheckpointCheckpointType;
 import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.persistence.CheckpointPersistence;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
@@ -14,6 +16,7 @@ import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
 import com.rallyapp.rallymaster.persistence.RouteTimingPlanPersistence;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -54,7 +57,7 @@ public class CompetitionCheckpointDownloadService {
     return checkpointPersistence.findAllForRoute(routeId).stream()
         .sorted(Comparator.comparing(CheckpointEntity::getPosition,
             Comparator.nullsLast(Comparator.naturalOrder())))
-        .map(checkpoint -> toResponse(checkpoint, Map.of()))
+        .map(checkpoint -> toResponse(checkpoint, Map.of(), Map.of()))
         .toList();
   }
 
@@ -70,16 +73,21 @@ public class CompetitionCheckpointDownloadService {
       throw new CompetitionAuthenticationException();
     }
 
-    Map<Long, RouteTimingPointEntity> timingPoints = plan.getPoints().stream()
+    List<RouteTimingPointEntity> orderedPoints = plan.getPoints().stream()
         .filter(point -> point.getRouteItem() != null && point.getRouteItem().getId() != null)
+        .sorted(Comparator.comparing(
+            point -> point.getRouteItem().getPosition(),
+            Comparator.nullsLast(Comparator.naturalOrder())))
+        .toList();
+    Map<Long, RouteTimingPointEntity> timingPoints = orderedPoints.stream()
         .collect(java.util.stream.Collectors.toMap(
-            point -> point.getRouteItem().getId(),
-            point -> point));
+            point -> point.getRouteItem().getId(), point -> point));
+    Map<Long, Long> restartNextSegmentStarts = nextSegmentStarts(orderedPoints);
     List<CompetitionCheckpointResponse> checkpoints = checkpointPersistence.findAllForRoute(routeId)
         .stream()
         .sorted(Comparator.comparing(CheckpointEntity::getPosition,
             Comparator.nullsLast(Comparator.naturalOrder())))
-        .map(checkpoint -> toResponse(checkpoint, timingPoints))
+        .map(checkpoint -> toResponse(checkpoint, timingPoints, restartNextSegmentStarts))
         .toList();
 
     return new CompetitionRoutePackageResponse(
@@ -117,7 +125,9 @@ public class CompetitionCheckpointDownloadService {
   }
 
   private CompetitionCheckpointResponse toResponse(
-      CheckpointEntity checkpoint, Map<Long, RouteTimingPointEntity> timingPoints) {
+      CheckpointEntity checkpoint,
+      Map<Long, RouteTimingPointEntity> timingPoints,
+      Map<Long, Long> restartNextSegmentStarts) {
     RouteTimingPointEntity timingPoint = timingPoints.get(checkpoint.getId());
     return new CompetitionCheckpointResponse(
         checkpoint.getId(),
@@ -131,6 +141,28 @@ public class CompetitionCheckpointDownloadService {
         checkpoint.getHeading(),
         checkpoint.getDistance(),
         checkpoint.getNotes(),
-        timingPoint == null ? null : timingPoint.getCarZeroIdealArrivalEpochMillis());
+        timingPoint == null ? null : timingPoint.getCarZeroIdealArrivalEpochMillis(),
+        restartNextSegmentStarts.get(checkpoint.getId()));
+  }
+
+  /** Publishes the distinct car-zero start time for the segment after each restart. */
+  private Map<Long, Long> nextSegmentStarts(List<RouteTimingPointEntity> points) {
+    Map<Long, Long> starts = new HashMap<>();
+    for (int index = 0; index < points.size(); index++) {
+      RouteTimingPointEntity restartPoint = points.get(index);
+      if (!(restartPoint.getRouteItem() instanceof CheckpointEntity checkpoint)
+          || checkpoint.getCheckpointType() != CheckpointCheckpointType.RESTART) {
+        continue;
+      }
+      for (int following = index + 1; following < points.size(); following++) {
+        RouteTimingPointEntity next = points.get(following);
+        if (next.getSegmentNumber() != null && restartPoint.getSegmentNumber() != null
+            && next.getSegmentNumber() > restartPoint.getSegmentNumber()) {
+          starts.put(checkpoint.getId(), next.getCarZeroSegmentStartEpochMillis());
+          break;
+        }
+      }
+    }
+    return starts;
   }
 }

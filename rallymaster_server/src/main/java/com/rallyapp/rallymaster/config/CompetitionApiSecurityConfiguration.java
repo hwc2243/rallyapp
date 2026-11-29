@@ -29,8 +29,10 @@ public class CompetitionApiSecurityConfiguration {
             .requestMatchers(HttpMethod.GET, "/api/compete/registrations/routes/*").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/authenticate").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/registrations").permitAll()
+            .requestMatchers(HttpMethod.DELETE, "/api/compete/registrations/*").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/registrations/*/backup-pairing").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/registrations/backup-pairings/redeem").permitAll()
+            .requestMatchers(HttpMethod.DELETE, "/api/compete/registrations/*/backup-device").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/routes/*/telemetry").permitAll()
             // Competition devices authenticate at the application boundary with
             // X-Competition-Device-Id.  The result controller validates that the

@@ -123,4 +123,50 @@ void main() {
     expect(registration?.carNumber, 9);
     api.dispose();
   });
+
+  test('creates then redeems a one-time backup device pairing', () async {
+    var createCalled = false;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/compete/registrations/55/backup-pairing') {
+        createCalled = true;
+        expect(request.method, 'POST');
+        expect(request.headers['x-competition-device-id'], 'primary-device');
+        return http.Response(
+          '{"entryId":55,"rallyId":7,"rallyName":"Fall Rally",'
+          '"rallyDate":"2026-11-06","routeId":12,"routeName":"Main Route",'
+          '"carNumber":9,"pairingCode":"one-time-code",'
+          '"expiresAtEpochMillis":1794000000000}',
+          200,
+        );
+      }
+      expect(
+        request.url.path,
+        '/api/compete/registrations/backup-pairings/redeem',
+      );
+      expect(request.method, 'POST');
+      expect(request.body, contains('one-time-code'));
+      expect(request.body, contains('backup-device'));
+      return http.Response(
+        '{"entryId":55,"rallyId":7,"rallyName":"Fall Rally",'
+        '"rallyDate":"2026-11-06","routeId":12,"routeName":"Main Route",'
+        '"carNumber":9}',
+        200,
+      );
+    });
+    final api = CompetitionApiClient(client: client);
+
+    final created = await api.createBackupPairing(
+      entryId: 55,
+      deviceId: 'primary-device',
+    );
+    final redeemed = await api.redeemBackupPairing(
+      pairingCode: created.pairingCode!,
+      deviceId: 'backup-device',
+    );
+
+    expect(createCalled, isTrue);
+    expect(redeemed.routeName, 'Main Route');
+    expect(redeemed.carNumber, 9);
+    api.dispose();
+  });
 }

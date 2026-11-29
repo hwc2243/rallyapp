@@ -9,6 +9,11 @@ public record CompetitionBackupPairingResponse(
     Long routeId,
     String routeName,
     Long carNumber,
+    String driverFirstName,
+    String driverLastName,
+    String navigatorFirstName,
+    String navigatorLastName,
+    Long rallyStartEpochMillis,
     String pairingCode,
     Long expiresAtEpochMillis) {
 }

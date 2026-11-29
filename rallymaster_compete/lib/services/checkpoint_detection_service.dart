@@ -57,7 +57,12 @@ class CheckpointDetectionService {
     _subscription = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 1,
+        // START and FINISH can be confirmed while the competitor is standing
+        // still. A one-metre filter can suppress the third otherwise-valid
+        // external-GPS reading indefinitely, leaving START at "2 of 3".
+        // Accept every provider update and let the checkpoint rules decide
+        // whether each fix is accurate enough to use.
+        distanceFilter: 0,
       ),
     ).listen(_onPosition);
   }

@@ -138,15 +138,30 @@ class CompetitionApiClient {
     );
   }
 
+  Future<void> reregister({
+    required int entryId,
+    required String deviceId,
+  }) async {
+    final response = await _client.delete(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/registrations/$entryId'),
+      headers: {'X-Competition-Device-Id': deviceId},
+    );
+    if (response.statusCode != 204) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+  }
+
   Future<CompetitionBackupPairing> createBackupPairing({
     required int entryId,
     required String deviceId,
   }) async {
     final response = await _client.post(
-      Uri.parse(defaultBaseUrl).resolve(
-        '/api/compete/registrations/$entryId/backup-pairing',
-      ),
-      headers: {'Accept': 'application/json', 'X-Competition-Device-Id': deviceId},
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/registrations/$entryId/backup-pairing'),
+      headers: {
+        'Accept': 'application/json',
+        'X-Competition-Device-Id': deviceId,
+      },
     );
     if (response.statusCode != 200) {
       throw CompetitionApiException(response.statusCode, response.body);
@@ -156,14 +171,27 @@ class CompetitionApiClient {
     );
   }
 
+  Future<void> removeBackupDevice({
+    required int entryId,
+    required String deviceId,
+  }) async {
+    final response = await _client.delete(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/registrations/$entryId/backup-device'),
+      headers: {'X-Competition-Device-Id': deviceId},
+    );
+    if (response.statusCode != 204) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+  }
+
   Future<CompetitionBackupPairing> redeemBackupPairing({
     required String pairingCode,
     required String deviceId,
   }) async {
     final response = await _client.post(
-      Uri.parse(defaultBaseUrl).resolve(
-        '/api/compete/registrations/backup-pairings/redeem',
-      ),
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/registrations/backup-pairings/redeem'),
       headers: const {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
@@ -351,16 +379,34 @@ class CompetitionRegistration {
   const CompetitionRegistration({
     required this.entryId,
     required this.carNumber,
+    this.deviceRole = 'PRIMARY',
+    this.driverFirstName,
+    this.driverLastName,
+    this.navigatorFirstName,
+    this.navigatorLastName,
+    this.rallyStartEpochMillis,
   });
 
   factory CompetitionRegistration.fromJson(Map<String, dynamic> json) =>
       CompetitionRegistration(
         entryId: (json['entryId'] as num).toInt(),
         carNumber: (json['carNumber'] as num).toInt(),
+        deviceRole: json['deviceRole'] as String? ?? 'PRIMARY',
+        driverFirstName: json['driverFirstName'] as String?,
+        driverLastName: json['driverLastName'] as String?,
+        navigatorFirstName: json['navigatorFirstName'] as String?,
+        navigatorLastName: json['navigatorLastName'] as String?,
+        rallyStartEpochMillis: (json['rallyStartEpochMillis'] as num?)?.toInt(),
       );
 
   final int entryId;
   final int carNumber;
+  final String deviceRole;
+  final String? driverFirstName;
+  final String? driverLastName;
+  final String? navigatorFirstName;
+  final String? navigatorLastName;
+  final int? rallyStartEpochMillis;
 }
 
 class CompetitionBackupPairing {
@@ -372,6 +418,11 @@ class CompetitionBackupPairing {
     required this.routeId,
     required this.routeName,
     required this.carNumber,
+    this.driverFirstName,
+    this.driverLastName,
+    this.navigatorFirstName,
+    this.navigatorLastName,
+    this.rallyStartEpochMillis,
     this.pairingCode,
     this.expiresAtEpochMillis,
   });
@@ -385,6 +436,11 @@ class CompetitionBackupPairing {
         routeId: (json['routeId'] as num).toInt(),
         routeName: json['routeName'] as String? ?? 'Unnamed route',
         carNumber: (json['carNumber'] as num).toInt(),
+        driverFirstName: json['driverFirstName'] as String?,
+        driverLastName: json['driverLastName'] as String?,
+        navigatorFirstName: json['navigatorFirstName'] as String?,
+        navigatorLastName: json['navigatorLastName'] as String?,
+        rallyStartEpochMillis: (json['rallyStartEpochMillis'] as num?)?.toInt(),
         pairingCode: json['pairingCode'] as String?,
         expiresAtEpochMillis: (json['expiresAtEpochMillis'] as num?)?.toInt(),
       );
@@ -396,6 +452,11 @@ class CompetitionBackupPairing {
   final int routeId;
   final String routeName;
   final int carNumber;
+  final String? driverFirstName;
+  final String? driverLastName;
+  final String? navigatorFirstName;
+  final String? navigatorLastName;
+  final int? rallyStartEpochMillis;
   final String? pairingCode;
   final int? expiresAtEpochMillis;
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'models/competition_session.dart';
 import 'screens/find_rally_screen.dart';
+import 'screens/backup_pairing_screens.dart';
 import 'screens/scoring_screen.dart';
 import 'services/competition_session_store.dart';
 import 'widgets/rallymaster_compete_about_dialog.dart';
@@ -114,6 +115,8 @@ class _ResumeCompetitionScreen extends StatelessWidget {
                       rally: session.rally,
                       route: session.route,
                       carNumber: session.carNumber,
+                      entryId: session.entryId,
+                      deviceRole: session.deviceRole,
                       initialSession: session,
                     ),
                   ),
@@ -153,14 +156,25 @@ class CompeteHomeScreen extends StatelessWidget {
           tooltip: 'Menu',
           icon: const Icon(Icons.settings_outlined),
           onSelected: (action) {
-            if (action == _MenuAction.about) {
-              showDialog<void>(
-                context: context,
-                builder: (_) => const RallyMasterCompeteAboutDialog(),
-              );
+            switch (action) {
+              case _MenuAction.registerBackupDevice:
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BackupPairingScanScreen(),
+                  ),
+                );
+              case _MenuAction.about:
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => const RallyMasterCompeteAboutDialog(),
+                );
             }
           },
           itemBuilder: (_) => const [
+            PopupMenuItem(
+              value: _MenuAction.registerBackupDevice,
+              child: Text('Register backup device'),
+            ),
             PopupMenuItem(value: _MenuAction.about, child: Text('About')),
           ],
         ),
@@ -206,6 +220,16 @@ class CompeteHomeScreen extends StatelessWidget {
                 icon: const Icon(Icons.near_me_outlined),
                 label: const Text('Find my rally'),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BackupPairingScanScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Register as backup device'),
+              ),
             ],
           ),
         ),
@@ -214,4 +238,4 @@ class CompeteHomeScreen extends StatelessWidget {
   );
 }
 
-enum _MenuAction { about }
+enum _MenuAction { registerBackupDevice, about }

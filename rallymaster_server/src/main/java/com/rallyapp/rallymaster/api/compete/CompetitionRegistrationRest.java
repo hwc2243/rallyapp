@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.rallyapp.rallymaster.competition.CompetitionBackupPairingService;
 
 @RestController
@@ -56,6 +57,18 @@ public class CompetitionRegistrationRest {
     }
   }
 
+  @DeleteMapping("/{entryId}/backup-device")
+  public ResponseEntity<Void> removeBackupDevice(
+      @PathVariable Long entryId,
+      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+    try {
+      competitionBackupPairingService.remove(entryId, deviceId);
+      return ResponseEntity.noContent().build();
+    } catch (CompetitionAuthenticationException ex) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+  }
+
   @GetMapping("/routes/{routeId}")
   public ResponseEntity<CompetitionRegistrationResponse> findExisting(
       @PathVariable Long routeId,
@@ -71,6 +84,20 @@ public class CompetitionRegistrationRest {
     try {
       return ResponseEntity.status(HttpStatus.CREATED)
           .body(competitionRegistrationService.register(request));
+    } catch (CompetitionAuthenticationException ex) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    } catch (CompetitionRegistrationException ex) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+  }
+
+  @DeleteMapping("/{entryId}")
+  public ResponseEntity<Void> reregister(
+      @PathVariable Long entryId,
+      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+    try {
+      competitionRegistrationService.reregister(entryId, deviceId);
+      return ResponseEntity.noContent().build();
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     } catch (CompetitionRegistrationException ex) {

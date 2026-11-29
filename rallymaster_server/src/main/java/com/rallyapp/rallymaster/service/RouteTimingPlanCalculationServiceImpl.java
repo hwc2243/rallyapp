@@ -125,14 +125,9 @@ public class RouteTimingPlanCalculationServiceImpl
 
       boolean restart = item instanceof CheckpointEntity checkpoint
           && checkpoint.getCheckpointType() == CheckpointCheckpointType.RESTART;
-      // A restart is a scheduled control: its car-zero time is always the
-      // next whole minute, rather than the fractional-minute travel arrival.
-      // Keep the stored segment offset consistent with that published time.
       long idealArrival = segmentStart + segmentOffset;
-      if (restart) {
-        idealArrival = roundUpToMinute(idealArrival);
-        segmentOffset = idealArrival - segmentStart;
-      }
+      // A RESTART remains an ordinary calculated arrival. Only the following
+      // segment begins on a whole minute, after its restart interval.
 
       RouteTimingPointEntity point = new RouteTimingPointEntity();
       point.setOrganizationId(route.getOrganizationId());

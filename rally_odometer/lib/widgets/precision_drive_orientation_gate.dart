@@ -37,6 +37,7 @@ class PrecisionDriveOrientationGate extends ConsumerWidget {
               _PrecisionDriveOrientationScreen(
                 state: mountState,
                 onContinue: sensorFusion.beginCalibration,
+                onUseGpsOnly: sensorFusion.acknowledgeGpsOnlyCalibration,
                 onDisable: () {
                   ref
                       .read(settingsProvider.notifier)
@@ -55,11 +56,13 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
   const _PrecisionDriveOrientationScreen({
     required this.state,
     required this.onContinue,
+    required this.onUseGpsOnly,
     required this.onDisable,
   });
 
   final PrecisionDriveOrientationState state;
   final VoidCallback onContinue;
+  final VoidCallback onUseGpsOnly;
   final VoidCallback onDisable;
 
   @override
@@ -68,6 +71,10 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
         state.status == PrecisionDriveOrientationStatus.awaitingConfirmation;
     final isStationary =
         state.status == PrecisionDriveOrientationStatus.calibratingStationary;
+    final isChecking =
+        state.status == PrecisionDriveOrientationStatus.checkingMagnetometer;
+    final isCompassUnavailable =
+        state.status == PrecisionDriveOrientationStatus.magnetometerUnavailable;
     return Material(
       color: Colors.black.withValues(alpha: 0.96),
       child: SafeArea(
@@ -91,9 +98,11 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          isStationary
+                          isChecking || isStationary
                               ? Icons.sensors
-                              : Icons.directions_car_filled,
+                              : isCompassUnavailable
+                                  ? Icons.explore_off
+                                  : Icons.directions_car_filled,
                           size: compact ? 64 : 132,
                           color: const Color(0xFF55B7FF),
                         ),
@@ -110,9 +119,13 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
                         Text(
                           isMountConfirmation
                               ? 'Mount the phone in its normal position, then press Continue.'
-                              : isStationary
-                                  ? 'Hold the vehicle still while PrecisionDrive learns the phone orientation.'
-                                  : 'Drive forward in a straight line so PrecisionDrive can learn the vehicle direction.',
+                              : isChecking
+                                  ? 'Checking whether this device has a compass sensor.'
+                                  : isCompassUnavailable
+                                      ? 'This device does not have a compass sensor. PrecisionDrive can still calibrate from GPS course while you drive forward.'
+                                      : isStationary
+                                          ? 'Hold the vehicle still while PrecisionDrive learns the phone orientation.'
+                                          : 'Drive forward in a straight line so PrecisionDrive can learn the vehicle direction.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: compact ? 15 : 19,
@@ -123,9 +136,13 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
                         Text(
                           isMountConfirmation
                               ? 'Calibration uses this stationary mount position each time you drive.'
-                              : isStationary
-                                  ? 'This normally takes a couple of seconds.'
-                                  : 'The calibration screen will close automatically when a GPS course is available.',
+                              : isChecking
+                                  ? 'This takes a moment.'
+                                  : isCompassUnavailable
+                                      ? 'GPS-only calibration has reduced heading correction, but retains motion-assisted positioning.'
+                                      : isStationary
+                                          ? 'This normally takes a couple of seconds.'
+                                          : 'The calibration screen will close automatically when a GPS course is available.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: compact ? 13 : 15,
@@ -141,6 +158,22 @@ class _PrecisionDriveOrientationScreen extends StatelessWidget {
                             label: const Text('Continue'),
                             style: FilledButton.styleFrom(
                               minimumSize: Size.fromHeight(compact ? 38 : 48),
+                              padding: EdgeInsets.symmetric(
+                                vertical: compact ? 8 : 12,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: compact ? 6 : 12),
+                        ],
+                        if (isCompassUnavailable) ...[
+                          FilledButton.icon(
+                            onPressed: onUseGpsOnly,
+                            icon: const Icon(Icons.directions_car_filled),
+                            label: const Text('Use GPS-only calibration'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: Size.fromHeight(
+                                compact ? 38 : 48,
+                              ),
                               padding: EdgeInsets.symmetric(
                                 vertical: compact ? 8 : 12,
                               ),

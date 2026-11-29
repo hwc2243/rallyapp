@@ -30,11 +30,12 @@ public class CompetitionRegistrationLookupService {
       return null;
     }
     RallyEntryEntity entry = rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
+    String deviceRole = "PRIMARY";
     if (entry == null) {
       entry = rallyEntryPersistence.findFirstByRouteAndBackupDeviceId(routeId, deviceId);
+      deviceRole = "BACKUP";
     }
     if (entry == null) return null;
-    return new CompetitionRegistrationResponse(
-        entry.getId(), route.getRally().getId(), route.getId(), entry.getCarNumber());
+    return CompetitionRegistrationService.response(entry, deviceRole);
   }
 }

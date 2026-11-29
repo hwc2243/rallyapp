@@ -6,6 +6,7 @@ import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
 import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
+import com.rallyapp.rallymaster.persistence.CompetitorCheckpointResultPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -17,14 +18,17 @@ public class CompetitionRegistrationService {
   private final CompetitionAuthenticationService authenticationService;
   private final RallyEntryPersistence rallyEntryPersistence;
   private final RoutePersistence routePersistence;
+  private final CompetitorCheckpointResultPersistence results;
 
   public CompetitionRegistrationService(
       CompetitionAuthenticationService authenticationService,
       RallyEntryPersistence rallyEntryPersistence,
-      RoutePersistence routePersistence) {
+      RoutePersistence routePersistence,
+      CompetitorCheckpointResultPersistence results) {
     this.authenticationService = authenticationService;
     this.rallyEntryPersistence = rallyEntryPersistence;
     this.routePersistence = routePersistence;
+    this.results = results;
   }
 
   @Transactional
@@ -69,8 +73,28 @@ public class CompetitionRegistrationService {
       throw new CompetitionRegistrationException(
           "That car number or device is already registered for this rally.");
     }
+    return response(entry, "PRIMARY");
+  }
+
+  @Transactional
+  public void reregister(Long entryId, String deviceId) {
+    if (entryId == null || isBlank(deviceId)) throw new CompetitionAuthenticationException();
+    RallyEntryEntity entry = rallyEntryPersistence.findById(entryId)
+        .orElseThrow(CompetitionAuthenticationException::new);
+    if (!deviceId.equals(entry.getPrimaryDeviceId())) throw new CompetitionAuthenticationException();
+    if (results.existsByOrganizationIdAndRallyEntryId(entry.getOrganizationId(), entry.getId())) {
+      throw new CompetitionRegistrationException(
+          "This team already has submitted checkpoint results and cannot be re-registered.");
+    }
+    rallyEntryPersistence.delete(entry);
+  }
+
+  public static CompetitionRegistrationResponse response(RallyEntryEntity entry, String deviceRole) {
     return new CompetitionRegistrationResponse(
-        entry.getId(), request.rallyId(), request.routeId(), entry.getCarNumber());
+        entry.getId(), entry.getRally().getId(), entry.getRoute().getId(), entry.getCarNumber(),
+        deviceRole, entry.getDriverFirstName(), entry.getDriverLastName(),
+        entry.getNavigatorFirstName(), entry.getNavigatorLastName(),
+        entry.getRoute().getCarZeroStartEpochMillis());
   }
 
   private static void validate(CompetitionRegistrationRequest request) {

@@ -5,5 +5,11 @@ public record CompetitionRegistrationResponse(
     Long entryId,
     Long rallyId,
     Long routeId,
-    Long carNumber) {
+    Long carNumber,
+    String deviceRole,
+    String driverFirstName,
+    String driverLastName,
+    String navigatorFirstName,
+    String navigatorLastName,
+    Long rallyStartEpochMillis) {
 }

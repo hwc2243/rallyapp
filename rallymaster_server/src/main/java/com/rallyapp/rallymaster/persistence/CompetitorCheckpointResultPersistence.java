@@ -5,4 +5,5 @@ import com.rallyapp.rallymaster.persistence.base.BaseCompetitorCheckpointResultP
 
 public interface CompetitorCheckpointResultPersistence extends BaseCompetitorCheckpointResultPersistence<CompetitorCheckpointResultEntity,Long>
 {
+  boolean existsByOrganizationIdAndRallyEntryId(Long organizationId, Long rallyEntryId);
 } 

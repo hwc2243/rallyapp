@@ -59,6 +59,7 @@ class _PrecisionDriveCalibrationGateState
             _CalibrationOverlay(
               state: state,
               onContinue: _sensorFusion.beginCalibration,
+              onUseGpsOnly: _sensorFusion.acknowledgeGpsOnlyCalibration,
             ),
         ],
       );
@@ -90,10 +91,15 @@ Future<void> clearPrecisionDriveCalibration(WidgetRef ref) async {
 }
 
 class _CalibrationOverlay extends StatelessWidget {
-  const _CalibrationOverlay({required this.state, required this.onContinue});
+  const _CalibrationOverlay({
+    required this.state,
+    required this.onContinue,
+    required this.onUseGpsOnly,
+  });
 
   final PrecisionDriveOrientationState state;
   final VoidCallback onContinue;
+  final VoidCallback onUseGpsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +107,10 @@ class _CalibrationOverlay extends StatelessWidget {
         state.status == PrecisionDriveOrientationStatus.awaitingConfirmation;
     final stationary =
         state.status == PrecisionDriveOrientationStatus.calibratingStationary;
+    final checking =
+        state.status == PrecisionDriveOrientationStatus.checkingMagnetometer;
+    final compassUnavailable =
+        state.status == PrecisionDriveOrientationStatus.magnetometerUnavailable;
     return Material(
       color: Colors.black.withValues(alpha: 0.94),
       child: SafeArea(
@@ -113,7 +123,11 @@ class _CalibrationOverlay extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    stationary ? Icons.sensors : Icons.directions_car_filled,
+                    checking || stationary
+                        ? Icons.sensors
+                        : compassUnavailable
+                        ? Icons.explore_off
+                        : Icons.directions_car_filled,
                     color: const Color(0xFF55B7FF),
                     size: 96,
                   ),
@@ -131,6 +145,10 @@ class _CalibrationOverlay extends StatelessWidget {
                   Text(
                     awaiting
                         ? 'Mount the phone in its normal position. After Continue, keep the vehicle still for a few seconds, then drive forward in a straight line.'
+                        : checking
+                        ? 'Checking whether this device has a compass sensor.'
+                        : compassUnavailable
+                        ? 'This device does not have a compass sensor. PrecisionDrive can still calibrate from GPS course while you drive forward.'
                         : stationary
                         ? 'Hold the vehicle still while PrecisionDrive learns the phone orientation.'
                         : 'Drive forward in a straight line so PrecisionDrive can learn the vehicle direction.',
@@ -145,6 +163,10 @@ class _CalibrationOverlay extends StatelessWidget {
                   Text(
                     awaiting
                         ? 'PrecisionDrive finishes once it receives both a GPS course and a compass heading while you drive forward.'
+                        : checking
+                        ? 'This takes a moment.'
+                        : compassUnavailable
+                        ? 'GPS-only calibration has reduced heading correction, but retains motion-assisted positioning.'
                         : stationary
                         ? 'This normally takes a couple of seconds.'
                         : 'This screen closes automatically when a GPS course is available.',
@@ -160,6 +182,14 @@ class _CalibrationOverlay extends StatelessWidget {
                       onPressed: onContinue,
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('Continue'),
+                    ),
+                  ],
+                  if (compassUnavailable) ...[
+                    const SizedBox(height: 28),
+                    FilledButton.icon(
+                      onPressed: onUseGpsOnly,
+                      icon: const Icon(Icons.directions_car_filled),
+                      label: const Text('Use GPS-only calibration'),
                     ),
                   ],
                 ],

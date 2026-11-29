@@ -64,6 +64,19 @@ public class CompetitionBackupPairingService {
     return response(entry, null, null);
   }
 
+  /**
+   * Removes the current backup association so the primary device can pair a
+   * replacement. The old backup can no longer obtain the route package after
+   * this succeeds. Pairing codes issued before the replacement are revoked.
+   */
+  @Transactional
+  public void remove(Long entryId, String primaryDeviceId) {
+    RallyEntryEntity entry = primaryEntry(entryId, primaryDeviceId);
+    entry.setBackupDeviceId(null);
+    entries.save(entry);
+    pending.entrySet().removeIf(candidate -> candidate.getValue().entryId().equals(entry.getId()));
+  }
+
   private RallyEntryEntity primaryEntry(Long entryId, String deviceId) {
     if (entryId == null || blank(deviceId)) throw new CompetitionAuthenticationException();
     RallyEntryEntity entry = entries.findById(entryId).orElseThrow(CompetitionAuthenticationException::new);
@@ -78,7 +91,10 @@ public class CompetitionBackupPairingService {
     return new CompetitionBackupPairingResponse(
         entry.getId(), entry.getRally().getId(), entry.getRally().getName(),
         entry.getRally().getDate() == null ? null : entry.getRally().getDate().toString(),
-        entry.getRoute().getId(), entry.getRoute().getName(), entry.getCarNumber(), code,
+        entry.getRoute().getId(), entry.getRoute().getName(), entry.getCarNumber(),
+        entry.getDriverFirstName(), entry.getDriverLastName(), entry.getNavigatorFirstName(),
+        entry.getNavigatorLastName(), entry.getRoute().getCarZeroStartEpochMillis(),
+        code,
         expiresAt == null ? null : expiresAt.toEpochMilli());
   }
 

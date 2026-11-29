@@ -12,6 +12,7 @@ class CompetitionCheckpoint {
     required this.distance,
     required this.notes,
     required this.carZeroIdealArrivalEpochMillis,
+    this.nextSegmentCarZeroStartEpochMillis,
   });
 
   factory CompetitionCheckpoint.fromJson(Map<String, dynamic> json) =>
@@ -29,6 +30,8 @@ class CompetitionCheckpoint {
         notes: json['notes'] as String?,
         carZeroIdealArrivalEpochMillis:
             (json['carZeroIdealArrivalEpochMillis'] as num?)?.toInt(),
+        nextSegmentCarZeroStartEpochMillis:
+            (json['nextSegmentCarZeroStartEpochMillis'] as num?)?.toInt(),
       );
 
   final int id;
@@ -43,6 +46,7 @@ class CompetitionCheckpoint {
   final double? distance;
   final String? notes;
   final int? carZeroIdealArrivalEpochMillis;
+  final int? nextSegmentCarZeroStartEpochMillis;
 
   Map<String, dynamic> toJson() => {
     'checkpointId': id,
@@ -57,5 +61,6 @@ class CompetitionCheckpoint {
     'distance': distance,
     'notes': notes,
     'carZeroIdealArrivalEpochMillis': carZeroIdealArrivalEpochMillis,
+    'nextSegmentCarZeroStartEpochMillis': nextSegmentCarZeroStartEpochMillis,
   };
 }

@@ -26,6 +26,7 @@ import '../services/time_allowance_store.dart';
 import '../services/result_submission_queue.dart';
 import '../widgets/rallymaster_compete_about_dialog.dart';
 import '../widgets/precision_drive_calibration_gate.dart';
+import 'backup_pairing_screens.dart';
 
 /// Temporary diagnostic UI for verifying a registered device can download its
 /// checkpoint plan. The download API itself is part of the scoring workflow.
@@ -784,6 +785,16 @@ class _DownloadedCheckpointsScreenState
                   _uploadTelemetry();
                 case _CheckpointMenuAction.retryCheckpointSubmissions:
                   _retryPendingResults();
+                case _CheckpointMenuAction.addBackupDevice:
+                  final entryId = widget.entryId;
+                  if (entryId != null) {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            BackupPairingCodeScreen(entryId: entryId),
+                      ),
+                    );
+                  }
                 case _CheckpointMenuAction.about:
                   showDialog<void>(
                     context: context,
@@ -797,20 +808,27 @@ class _DownloadedCheckpointsScreenState
                   value: _CheckpointMenuAction.recalibratePrecisionDrive,
                   child: Text('Recalibrate PrecisionDrive'),
                 ),
-              PopupMenuItem(
-                value: _CheckpointMenuAction.uploadTelemetry,
-                enabled: !_uploadingTelemetry,
-                child: Text(
-                  _uploadingTelemetry
-                      ? 'Uploading telemetry…'
-                      : 'Upload telemetry',
+              if (!_isBackupDevice && widget.entryId != null)
+                const PopupMenuItem(
+                  value: _CheckpointMenuAction.addBackupDevice,
+                  child: Text('Add backup device'),
                 ),
-              ),
-              PopupMenuItem(
-                value: _CheckpointMenuAction.retryCheckpointSubmissions,
-                enabled: !_submittingResults && _hasRetryableSubmissions,
-                child: const Text('Retry checkpoint submissions'),
-              ),
+              if (!_isBackupDevice)
+                PopupMenuItem(
+                  value: _CheckpointMenuAction.uploadTelemetry,
+                  enabled: !_uploadingTelemetry,
+                  child: Text(
+                    _uploadingTelemetry
+                        ? 'Uploading telemetry…'
+                        : 'Upload telemetry',
+                  ),
+                ),
+              if (!_isBackupDevice)
+                PopupMenuItem(
+                  value: _CheckpointMenuAction.retryCheckpointSubmissions,
+                  enabled: !_submittingResults && _hasRetryableSubmissions,
+                  child: const Text('Retry checkpoint submissions'),
+                ),
               const PopupMenuItem(
                 value: _CheckpointMenuAction.about,
                 child: Text('About'),
@@ -1023,6 +1041,15 @@ class _DownloadedCheckpointsScreenState
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
+        if (_isBackupDevice)
+          Container(
+            color: Theme.of(context).colorScheme.tertiaryContainer,
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+            child: const Text(
+              'BACKUP DEVICE — scoring is retained locally and is not submitted.',
+              textAlign: TextAlign.center,
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _scoringSummaryGrid(),
@@ -1110,9 +1137,9 @@ class _DownloadedCheckpointsScreenState
               ? checkpoint
               : latest,
         );
-    final carZeroMillis =
-        latestRestart?.carZeroIdealArrivalEpochMillis ??
-        routePackage.carZeroStartEpochMillis;
+    final carZeroMillis = latestRestart == null
+        ? routePackage.carZeroStartEpochMillis
+        : latestRestart.nextSegmentCarZeroStartEpochMillis;
     if (carZeroMillis == null) return '—';
     final carOffset =
         widget.carNumber *
@@ -1257,7 +1284,12 @@ class _DownloadedCheckpointsScreenState
       DataCell(Text(_formatFinalTrajectoryTime(_crossings[checkpoint.id]))),
       DataCell(Text(_formatExpectedTime(_scores[checkpoint.id]))),
       DataCell(Text(_formatScore(_scores[checkpoint.id]))),
-      DataCell(_submissionStatusCell(checkpoint.id)),
+      DataCell(
+        _submissionStatusCell(
+          checkpoint.id,
+          recorded: _crossings.containsKey(checkpoint.id),
+        ),
+      ),
     ],
   );
 
@@ -1303,6 +1335,15 @@ class _DownloadedCheckpointsScreenState
   );
 
   Widget _submissionStatusCell(int checkpointId, {bool recorded = false}) {
+    if (_isBackupDevice) {
+      return Text(
+        recorded ? 'LOCAL ONLY' : '—',
+        style: TextStyle(
+          color: recorded ? Colors.blueGrey : null,
+          fontWeight: recorded ? FontWeight.w600 : null,
+        ),
+      );
+    }
     PendingResultSubmission? value;
     for (final item in _pendingResults) {
       if (item.checkpointId == checkpointId) {
@@ -1517,5 +1558,6 @@ enum _CheckpointMenuAction {
   recalibratePrecisionDrive,
   uploadTelemetry,
   retryCheckpointSubmissions,
+  addBackupDevice,
   about,
 }

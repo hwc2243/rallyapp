@@ -8,6 +8,8 @@ import 'package:sensors_plus/sensors_plus.dart';
 /// The physical-mount validation state used by PrecisionDrive Assist.
 enum PrecisionDriveOrientationStatus {
   idle,
+  checkingMagnetometer,
+  magnetometerUnavailable,
   awaitingConfirmation,
   calibratingStationary,
   needsDriveForward,
@@ -132,6 +134,7 @@ class SensorFusionService {
   StreamSubscription<AccelerometerEvent>? _gravitySubscription;
   StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
   StreamSubscription<MagnetometerEvent>? _magnetometerSubscription;
+  Timer? _magnetometerCheckTimer;
 
   bool _started = false;
   bool _enabled = true;
@@ -166,6 +169,8 @@ class SensorFusionService {
   double _yawRate = 0.0;
   double? _magneticHeadingRadians;
   double? _gravityX;
+  bool _hasMagnetometerEvent = false;
+  bool _gpsOnlyCalibration = false;
   bool _hasState = false;
 
   // Diagonal covariance. The transition is non-linear because acceleration is
@@ -231,6 +236,8 @@ class SensorFusionService {
   /// PrecisionDrive is enabled, or from the user-initiated Calibrate action.
   void requestCalibration() {
     if (!_enabled) return;
+    _magnetometerCheckTimer?.cancel();
+    _gpsOnlyCalibration = false;
     _stationaryCalibrationStartedAt = null;
     _calibrationGravityX = 0.0;
     _calibrationGravityY = 0.0;
@@ -239,6 +246,35 @@ class SensorFusionService {
     _calibrationGyroX = 0.0;
     _calibrationGyroZ = 0.0;
     _calibrationGyroSamples = 0;
+    _setOrientation(const PrecisionDriveOrientationState(
+      status: PrecisionDriveOrientationStatus.checkingMagnetometer,
+    ));
+    // Sensor streams do not reliably report an error for an unavailable
+    // Android magnetometer; they simply never emit.  Briefly wait for a
+    // valid sample before offering the explicit GPS-only fallback.
+    _magnetometerCheckTimer = Timer(const Duration(seconds: 1), () {
+      if (!_enabled ||
+          orientation.value.status !=
+              PrecisionDriveOrientationStatus.checkingMagnetometer) {
+        return;
+      }
+      _setOrientation(PrecisionDriveOrientationState(
+        status: _hasMagnetometerEvent
+            ? PrecisionDriveOrientationStatus.awaitingConfirmation
+            : PrecisionDriveOrientationStatus.magnetometerUnavailable,
+      ));
+    });
+  }
+
+  /// Accepts calibration without a device compass. GPS course establishes the
+  /// vehicle-forward direction, but magnetic heading correction is disabled.
+  void acknowledgeGpsOnlyCalibration() {
+    if (!_enabled ||
+        orientation.value.status !=
+            PrecisionDriveOrientationStatus.magnetometerUnavailable) {
+      return;
+    }
+    _gpsOnlyCalibration = true;
     _setOrientation(const PrecisionDriveOrientationState(
       status: PrecisionDriveOrientationStatus.awaitingConfirmation,
     ));
@@ -341,7 +377,7 @@ class SensorFusionService {
     if (orientation.value.status ==
             PrecisionDriveOrientationStatus.needsDriveForward &&
         gpsHeading != null &&
-        _magneticHeadingRadians != null) {
+        (_gpsOnlyCalibration || _magneticHeadingRadians != null)) {
       _headingRadians = gpsHeading;
       _setOrientation(const PrecisionDriveOrientationState(
         status: PrecisionDriveOrientationStatus.aligned,
@@ -447,11 +483,21 @@ class SensorFusionService {
         event.y.isFinite &&
         event.z.isFinite &&
         (event.x.abs() + event.y.abs() + event.z.abs()) > 0.001) {
-      _magneticHeadingRadians = _normaliseAngle(
-        _mountOrientation == PrecisionDriveMountOrientation.upright
-            ? math.atan2(_uprightLandscapeSign * event.y, -event.z)
-            : math.atan2(-event.x, event.y),
-      );
+      _hasMagnetometerEvent = true;
+      if (!_gpsOnlyCalibration) {
+        _magneticHeadingRadians = _normaliseAngle(
+          _mountOrientation == PrecisionDriveMountOrientation.upright
+              ? math.atan2(_uprightLandscapeSign * event.y, -event.z)
+              : math.atan2(-event.x, event.y),
+        );
+      }
+      if (orientation.value.status ==
+          PrecisionDriveOrientationStatus.checkingMagnetometer) {
+        _magnetometerCheckTimer?.cancel();
+        _setOrientation(const PrecisionDriveOrientationState(
+          status: PrecisionDriveOrientationStatus.awaitingConfirmation,
+        ));
+      }
     }
     _recordSensorSample();
   }
@@ -474,7 +520,7 @@ class SensorFusionService {
     final oldNorth = _north;
 
     _headingRadians = _normaliseAngle(_headingRadians + _yawRate * dt);
-    if (_magneticHeadingRadians != null) {
+    if (!_gpsOnlyCalibration && _magneticHeadingRadians != null) {
       const magneticVariance = 0.35;
       final gain = _headingVariance / (_headingVariance + magneticVariance);
       _headingRadians = _normaliseAngle(
@@ -592,6 +638,7 @@ class SensorFusionService {
   }
 
   void dispose() {
+    _magnetometerCheckTimer?.cancel();
     _accelerometerSubscription?.cancel();
     _gravitySubscription?.cancel();
     _gyroscopeSubscription?.cancel();

@@ -13,5 +13,6 @@ public record CompetitionCheckpointResponse(
     Integer heading,
     Double distance,
     String notes,
-    Long carZeroIdealArrivalEpochMillis) {
+    Long carZeroIdealArrivalEpochMillis,
+    Long nextSegmentCarZeroStartEpochMillis) {
 }
