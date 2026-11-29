@@ -36,6 +36,23 @@ class RouteProvider extends BaseRouteProvider {
             .toList();
       });
 
+  Future<RouteDto> copyRoute(
+    int routeId, {
+    required String name,
+    double? defaultSpeed,
+  }) => execute(() async {
+    final response = await httpClient.post(
+      '$resourcePath/$routeId/copy',
+      headers: requestHeaders,
+      body: {
+        'name': name,
+        if (defaultSpeed != null) 'defaultSpeed': defaultSpeed,
+      },
+    );
+    httpClient.ensureSuccess(response);
+    return RouteDto.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  });
+
   /// Replaces the editable plan for [routeId] in one server transaction.
   Future<RoutePlanDto> saveRoutePlan(int routeId, RoutePlanDto plan) =>
       execute(() async {

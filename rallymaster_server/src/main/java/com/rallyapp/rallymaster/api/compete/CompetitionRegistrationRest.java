@@ -78,6 +78,19 @@ public class CompetitionRegistrationRest {
     return registration == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(registration);
   }
 
+  /**
+   * Returns the same device's most recent entry for this rally as registration
+   * form defaults. It never registers the device for the requested route.
+   */
+  @GetMapping("/rallies/{rallyId}/most-recent")
+  public ResponseEntity<CompetitionRegistrationResponse> findMostRecentForRally(
+      @PathVariable Long rallyId,
+      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+    CompetitionRegistrationResponse registration =
+        competitionRegistrationLookupService.findMostRecentForRally(rallyId, deviceId);
+    return registration == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(registration);
+  }
+
   @PostMapping
   public ResponseEntity<CompetitionRegistrationResponse> register(
       @RequestBody CompetitionRegistrationRequest request) {

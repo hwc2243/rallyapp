@@ -124,6 +124,33 @@ void main() {
     api.dispose();
   });
 
+  test('loads a prior route registration as new-route form defaults', () async {
+    final client = MockClient((request) async {
+      expect(
+        request.url.path,
+        '/api/compete/registrations/rallies/7/most-recent',
+      );
+      expect(request.headers['x-competition-device-id'], 'device-1');
+      return http.Response(
+        '{"entryId":54,"rallyId":7,"routeId":11,"carNumber":9,'
+        '"driverFirstName":"Driver","driverLastName":"One",'
+        '"navigatorFirstName":"Navigator","navigatorLastName":"One"}',
+        200,
+      );
+    });
+    final api = CompetitionApiClient(client: client);
+
+    final registration = await api.mostRecentRallyRegistration(
+      rallyId: 7,
+      deviceId: 'device-1',
+    );
+
+    expect(registration?.entryId, 54);
+    expect(registration?.carNumber, 9);
+    expect(registration?.driverFirstName, 'Driver');
+    api.dispose();
+  });
+
   test('creates then redeems a one-time backup device pairing', () async {
     var createCalled = false;
     final client = MockClient((request) async {

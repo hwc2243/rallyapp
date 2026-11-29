@@ -115,6 +115,23 @@ class _SelectRouteScreenState extends State<SelectRouteScreen> {
     if (updated != null && mounted) await _loadRoutes();
   }
 
+  Future<void> _copyRoute(RouteDto route) async {
+    final routeId = route.serverId;
+    if (routeId == null) return;
+    final copied = await Navigator.of(context).push<RouteDto>(
+      MaterialPageRoute<RouteDto>(
+        builder: (_) => CreateRouteScreen(
+          session: widget.session,
+          rally: widget.rally,
+          accessToken: widget.accessToken,
+          initialRoute: route,
+          copySourceRouteId: routeId,
+        ),
+      ),
+    );
+    if (copied != null && mounted) await _loadRoutes();
+  }
+
   Future<void> _deleteRoute(RouteDto route) async {
     final routeId = route.serverId;
     if (routeId == null) return;
@@ -322,6 +339,13 @@ class _SelectRouteScreenState extends State<SelectRouteScreen> {
                               onPressed: _loading
                                   ? null
                                   : () => _editRoute(route),
+                            ),
+                            IconButton(
+                              tooltip: 'Copy route',
+                              icon: const Icon(Icons.copy_outlined),
+                              onPressed: _loading
+                                  ? null
+                                  : () => _copyRoute(route),
                             ),
                             IconButton(
                               tooltip: 'Delete route',

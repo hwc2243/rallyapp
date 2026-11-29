@@ -14,11 +14,11 @@ public interface BaseRallyEntryPersistence<E extends RallyEntryEntity, ID> exten
     public List<E> findByOrganizationId(Long organizationId);
 
 
-    public E findFirstByOrganizationIdAndRallyIdAndCarNumber(Long organizationId, Long rallyId, Long carNumber);
+    public E findFirstByOrganizationIdAndRouteIdAndCarNumber(Long organizationId, Long routeId, Long carNumber);
 
 
-    public E findFirstByOrganizationIdAndRallyIdAndPrimaryDeviceId(Long organizationId, Long rallyId, String primaryDeviceId);
+    public E findFirstByOrganizationIdAndRouteIdAndPrimaryDeviceId(Long organizationId, Long routeId, String primaryDeviceId);
 
 
-    public List<E> findByOrganizationIdAndRoute_Id(Long organizationId, Long routeId);
+    public List<E> findByOrganizationIdAndRally_Id(Long organizationId, Long rallyId);
 }

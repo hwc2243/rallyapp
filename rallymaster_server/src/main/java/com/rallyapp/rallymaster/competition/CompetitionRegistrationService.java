@@ -44,13 +44,13 @@ public class CompetitionRegistrationService {
     if (organizationId == null) {
       throw new CompetitionRegistrationException("The selected route is unavailable.");
     }
-    if (rallyEntryPersistence.findFirstByOrganizationIdAndRallyIdAndCarNumber(
-        organizationId, request.rallyId(), request.carNumber()) != null) {
-      throw new CompetitionRegistrationException("That car number is already registered for this rally.");
+    if (rallyEntryPersistence.findFirstByOrganizationIdAndRouteIdAndCarNumber(
+        organizationId, request.routeId(), request.carNumber()) != null) {
+      throw new CompetitionRegistrationException("That car number is already registered for this route.");
     }
-    if (rallyEntryPersistence.findFirstByOrganizationIdAndRallyIdAndPrimaryDeviceId(
-        organizationId, request.rallyId(), request.deviceId()) != null) {
-      throw new CompetitionRegistrationException("This device is already registered for this rally.");
+    if (rallyEntryPersistence.findFirstByOrganizationIdAndRouteIdAndPrimaryDeviceId(
+        organizationId, request.routeId(), request.deviceId()) != null) {
+      throw new CompetitionRegistrationException("This device is already registered for this route.");
     }
 
     // Consumed only as part of this transaction; an invalid/duplicate entry rolls
@@ -71,7 +71,7 @@ public class CompetitionRegistrationService {
       entry = rallyEntryPersistence.saveAndFlush(entry);
     } catch (DataIntegrityViolationException ex) {
       throw new CompetitionRegistrationException(
-          "That car number or device is already registered for this rally.");
+          "That car number or device is already registered for this route.");
     }
     return response(entry, "PRIMARY");
   }

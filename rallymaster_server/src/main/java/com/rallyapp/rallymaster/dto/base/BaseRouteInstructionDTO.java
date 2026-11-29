@@ -5,6 +5,7 @@ import com.rallyapp.rallymaster.dto.RouteInstructionDTO;
 import com.rallyapp.rallymaster.dto.RouteItemDTO;
 import com.rallyapp.rallymaster.model.base.BaseRouteInstruction;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
+import com.rallyapp.rallymaster.model.RouteInstructionSpeedMode;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
@@ -20,6 +21,8 @@ implements  Serializable
   protected String instructionText = null;
   
   protected RouteInstructionInstructionType instructionType = null;
+  
+  protected RouteInstructionSpeedMode speedMode = null;
   
   protected Double speed = null;
   
@@ -37,6 +40,7 @@ implements  Serializable
     this.instructionNumber = builder.instructionNumber;
     this.instructionText = builder.instructionText;
     this.instructionType = builder.instructionType;
+    this.speedMode = builder.speedMode;
     this.speed = builder.speed;
     this.pauseDurationMillis = builder.pauseDurationMillis;
     this.transitDurationMillis = builder.transitDurationMillis;
@@ -83,6 +87,16 @@ implements  Serializable
   public void setInstructionType (RouteInstructionInstructionType instructionType)
   {
     this.instructionType = instructionType;
+  }
+
+  public RouteInstructionSpeedMode getSpeedMode ()
+  {
+    return this.speedMode;
+  }
+  
+  public void setSpeedMode (RouteInstructionSpeedMode speedMode)
+  {
+    this.speedMode = speedMode;
   }
 
   public Double getSpeed ()
@@ -146,6 +160,8 @@ implements  Serializable
   
   private RouteInstructionInstructionType instructionType = null;
   
+  private RouteInstructionSpeedMode speedMode = null;
+  
   private Double speed = null;
   
   private Long pauseDurationMillis = null;
@@ -167,6 +183,11 @@ implements  Serializable
 
     public Builder instructionType(RouteInstructionInstructionType instructionType) {
       this.instructionType = instructionType;
+      return this;
+    }
+
+    public Builder speedMode(RouteInstructionSpeedMode speedMode) {
+      this.speedMode = speedMode;
       return this;
     }
 

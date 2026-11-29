@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Server-authoritative scoring and client-score comparison for competing devices. */
 @Service
 public class CompetitionResultSubmissionService {
+  private static final long MILLIS_PER_MINUTE = 60_000L;
   private final RoutePersistence routes;
   private final RallyEntryPersistence entries;
   private final CheckpointPersistence checkpoints;
@@ -92,7 +93,8 @@ public class CompetitionResultSubmissionService {
     long carInterval = configuration == null || configuration.getCarStartIntervalMillis() == null ? 60_000L
         : configuration.getCarStartIntervalMillis();
     long expected = timedControl
-        ? timing.getCarZeroIdealArrivalEpochMillis() + entry.getCarNumber() * carInterval + appliedTa
+        ? expectedArrival(plan, route, configuration, checkpoint, entry.getCarNumber(), carInterval)
+            + appliedTa
         : actual;
     long variance = timedControl ? actual - expected : 0L;
     long unit = plan != null && "CENTS".equals(plan.getScoringUnit() == null ? null : plan.getScoringUnit().getName()) ? 600L : 1_000L;
@@ -137,6 +139,60 @@ public class CompetitionResultSubmissionService {
     RallyEntryEntity entry = entries.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
     if (entry == null) throw new CompetitionAuthenticationException(); return entry;
   }
+
+  /**
+   * Calculates a competitor's target from the same segment-start rule shown
+   * in Compete. A RESTART retains its exact plan arrival; the next segment's
+   * individual-car start is rounded only after the restart interval and that
+   * car's spacing have both been added.
+   */
+  private long expectedArrival(
+      RouteTimingPlanEntity plan,
+      RouteEntity route,
+      RallyConfigurationEntity configuration,
+      CheckpointEntity target,
+      Long carNumber,
+      long carInterval) {
+    long carOffset = (carNumber == null ? 0L : carNumber) * carInterval;
+    long carZeroSegmentStart = plan.getCarZeroStartEpochMillis();
+    long competitorSegmentStart = carZeroSegmentStart + carOffset;
+    long restartInterval = route.getRestartIntervalMillis() != null
+        ? route.getRestartIntervalMillis()
+        : configuration.getDefaultRestartIntervalMillis() == null
+            ? 0L
+            : configuration.getDefaultRestartIntervalMillis();
+    List<RouteTimingPointEntity> points = plan.getPoints().stream()
+        .filter(point -> point.getRouteItem() != null)
+        .sorted(Comparator.comparing(
+            point -> point.getRouteItem().getPosition(),
+            Comparator.nullsLast(Comparator.naturalOrder())))
+        .toList();
+    for (RouteTimingPointEntity point : points) {
+      if (point.getRouteItem() instanceof CheckpointEntity checkpoint
+          && checkpoint.getCheckpointType() == CheckpointCheckpointType.RESTART) {
+        Long restartArrival = point.getCarZeroIdealArrivalEpochMillis();
+        if (restartArrival != null) {
+          long reference = restartArrival + restartInterval;
+          carZeroSegmentStart = roundUpToMinute(reference);
+          competitorSegmentStart = roundUpToMinute(reference + carOffset);
+        }
+        continue;
+      }
+      if (target.getId().equals(point.getRouteItem().getId())) {
+        long offset = point.getSegmentOffsetMillis() == null
+            ? point.getCarZeroIdealArrivalEpochMillis() - carZeroSegmentStart
+            : point.getSegmentOffsetMillis();
+        return competitorSegmentStart + offset;
+      }
+    }
+    throw new CompetitionResultSubmissionException("Checkpoint timing is unavailable.");
+  }
+
+  private static long roundUpToMinute(long epochMillis) {
+    return ((epochMillis + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE)
+        * MILLIS_PER_MINUTE;
+  }
+
   private static void requireResult(CompetitionCheckpointResultSubmissionRequest value) {
     if (value == null || blank(value.submissionId()) || value.checkpointId() == null || value.actualArrival() == null
         || value.clientPoints() == null || value.clientResult() == null || value.clientVarianceMillis() == null

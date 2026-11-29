@@ -138,6 +138,30 @@ class CompetitionApiClient {
     );
   }
 
+  /// Gets this device's latest registration for the rally to prefill a new
+  /// route/day registration. A response here is not a registration for the
+  /// currently selected route.
+  Future<CompetitionRegistration?> mostRecentRallyRegistration({
+    required int rallyId,
+    required String deviceId,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/registrations/rallies/$rallyId/most-recent'),
+      headers: {
+        'Accept': 'application/json',
+        'X-Competition-Device-Id': deviceId,
+      },
+    );
+    if (response.statusCode == 404 || response.statusCode == 401) return null;
+    if (response.statusCode != 200) {
+      throw CompetitionApiException(response.statusCode);
+    }
+    return CompetitionRegistration.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   Future<void> reregister({
     required int entryId,
     required String deviceId,

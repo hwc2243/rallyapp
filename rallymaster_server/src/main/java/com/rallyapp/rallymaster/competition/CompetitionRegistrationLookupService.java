@@ -38,4 +38,18 @@ public class CompetitionRegistrationLookupService {
     if (entry == null) return null;
     return CompetitionRegistrationService.response(entry, deviceRole);
   }
+
+  /**
+   * Supplies defaults for a new route registration without treating a prior
+   * route's entry as the registration for the selected route.
+   */
+  @Transactional(readOnly = true)
+  public CompetitionRegistrationResponse findMostRecentForRally(Long rallyId, String deviceId) {
+    if (rallyId == null || deviceId == null || deviceId.isBlank()) return null;
+    return rallyEntryPersistence.findByRallyAndPrimaryDeviceIdNewestFirst(rallyId, deviceId)
+        .stream()
+        .findFirst()
+        .map(entry -> CompetitionRegistrationService.response(entry, "PRIMARY"))
+        .orElse(null);
+  }
 }

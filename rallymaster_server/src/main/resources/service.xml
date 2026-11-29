@@ -169,12 +169,12 @@
 			api-reference="none" />
 
 		<finder unique="true">
-			<finder-attribute name="rally" />
+			<finder-attribute name="route" />
 			<finder-attribute name="carNumber" />
 		</finder>
 
 		<finder unique="true">
-			<finder-attribute name="rally" />
+			<finder-attribute name="route" />
 			<finder-attribute name="primaryDeviceId" />
 		</finder>
 	</entity>
@@ -348,6 +348,8 @@
 		<attribute name="instructionText" type="string" />
 		<attribute name="instructionType" type="enum"
 			enum-values="STANDARD,BEGIN_FREE_ZONE,END_FREE_ZONE,BEGIN_TRANSIT,END_TRANSIT" />
+		<attribute name="speedMode" type="enum"
+			enum-values="INHERIT,RALLY_SPEED,CUSTOM" />
 		<attribute name="speed" type="double" />
 		<attribute name="pauseDurationMillis" type="long" />
 		<attribute name="transitDurationMillis" type="long" />

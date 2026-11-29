@@ -26,6 +26,10 @@ class CheckpointScoringService {
     final scores = <int, CheckpointScore>{};
 
     var segmentStartPosition = 0;
+    var carZeroSegmentStart = routePackage.carZeroStartEpochMillis;
+    var competitorSegmentStart = carZeroSegmentStart == null
+        ? null
+        : carZeroSegmentStart + carOffsetMillis;
     final checkpoints = List.of(routePackage.checkpoints)
       ..sort(
         (left, right) =>
@@ -34,6 +38,15 @@ class CheckpointScoringService {
     for (final checkpoint in checkpoints) {
       final position = checkpoint.routePosition ?? 0;
       if (checkpoint.type == 'RESTART') {
+        final restartArrival = checkpoint.carZeroIdealArrivalEpochMillis;
+        if (restartArrival != null) {
+          final restartInterval = routePackage.restartIntervalMillis ?? 0;
+          final restartReference = restartArrival + restartInterval;
+          carZeroSegmentStart = _roundUpToMinute(restartReference);
+          competitorSegmentStart = _roundUpToMinute(
+            restartReference + carOffsetMillis,
+          );
+        }
         // Time allowances are scoped to one timing segment.
         segmentStartPosition = position;
         continue;
@@ -41,7 +54,12 @@ class CheckpointScoringService {
       if (checkpoint.type != 'TIMED_CONTROL') continue;
       final crossing = crossingByCheckpoint[checkpoint.id];
       final carZeroArrival = checkpoint.carZeroIdealArrivalEpochMillis;
-      if (crossing == null || carZeroArrival == null) continue;
+      if (crossing == null ||
+          carZeroArrival == null ||
+          carZeroSegmentStart == null ||
+          competitorSegmentStart == null) {
+        continue;
+      }
 
       final applicableTaMillis = allowanceList
           .where(
@@ -50,8 +68,9 @@ class CheckpointScoringService {
                 allowance.effectiveAfterRoutePosition < position,
           )
           .fold<int>(0, (total, allowance) => total + allowance.millis);
+      final segmentOffset = carZeroArrival - carZeroSegmentStart;
       final expectedMillis =
-          carZeroArrival + carOffsetMillis + applicableTaMillis;
+          competitorSegmentStart + segmentOffset + applicableTaMillis;
       final actualMillis = crossing.occurredAt.toUtc().millisecondsSinceEpoch;
       final varianceMillis = actualMillis - expectedMillis;
       final unitMillis = scoringUnit == 'CENTS' ? 600 : 1000;
@@ -70,4 +89,9 @@ class CheckpointScoringService {
     }
     return scores;
   }
+
+  static int _roundUpToMinute(int epochMillis) =>
+      ((epochMillis + Duration.millisecondsPerMinute - 1) ~/
+          Duration.millisecondsPerMinute) *
+      Duration.millisecondsPerMinute;
 }

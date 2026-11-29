@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Supplies the selected route's checkpoint plan to its registered primary device. */
 @Service
 public class CompetitionCheckpointDownloadService {
+  private static final long MILLIS_PER_MINUTE = 60_000L;
   private final CheckpointPersistence checkpointPersistence;
   private final RallyEntryPersistence rallyEntryPersistence;
   private final RoutePersistence routePersistence;
@@ -82,7 +83,8 @@ public class CompetitionCheckpointDownloadService {
     Map<Long, RouteTimingPointEntity> timingPoints = orderedPoints.stream()
         .collect(java.util.stream.Collectors.toMap(
             point -> point.getRouteItem().getId(), point -> point));
-    Map<Long, Long> restartNextSegmentStarts = nextSegmentStarts(orderedPoints);
+    Map<Long, Long> restartNextSegmentStarts = nextSegmentStarts(
+        orderedPoints, route, configuration);
     List<CompetitionCheckpointResponse> checkpoints = checkpointPersistence.findAllForRoute(routeId)
         .stream()
         .sorted(Comparator.comparing(CheckpointEntity::getPosition,
@@ -99,6 +101,7 @@ public class CompetitionCheckpointDownloadService {
         plan.getDistanceUnit() == null ? null : plan.getDistanceUnit().getName(),
         plan.getScoringUnit() == null ? null : plan.getScoringUnit().getName(),
         configuration.getCarStartIntervalMillis(),
+        effectiveRestartInterval(route, configuration),
         route.getMaximumCheckpointScore() == null
             ? configuration.getMaximumCheckpointScore() : route.getMaximumCheckpointScore(),
         route.getDefaultSpeed(),
@@ -146,23 +149,37 @@ public class CompetitionCheckpointDownloadService {
   }
 
   /** Publishes the distinct car-zero start time for the segment after each restart. */
-  private Map<Long, Long> nextSegmentStarts(List<RouteTimingPointEntity> points) {
+  private Map<Long, Long> nextSegmentStarts(
+      List<RouteTimingPointEntity> points,
+      RouteEntity route,
+      RallyConfigurationEntity configuration) {
     Map<Long, Long> starts = new HashMap<>();
-    for (int index = 0; index < points.size(); index++) {
-      RouteTimingPointEntity restartPoint = points.get(index);
+    long restartInterval = effectiveRestartInterval(route, configuration);
+    for (RouteTimingPointEntity restartPoint : points) {
       if (!(restartPoint.getRouteItem() instanceof CheckpointEntity checkpoint)
           || checkpoint.getCheckpointType() != CheckpointCheckpointType.RESTART) {
         continue;
       }
-      for (int following = index + 1; following < points.size(); following++) {
-        RouteTimingPointEntity next = points.get(following);
-        if (next.getSegmentNumber() != null && restartPoint.getSegmentNumber() != null
-            && next.getSegmentNumber() > restartPoint.getSegmentNumber()) {
-          starts.put(checkpoint.getId(), next.getCarZeroSegmentStartEpochMillis());
-          break;
-        }
+      Long arrival = restartPoint.getCarZeroIdealArrivalEpochMillis();
+      if (arrival != null) {
+        starts.put(checkpoint.getId(), roundUpToMinute(arrival + restartInterval));
       }
     }
     return starts;
+  }
+
+  private static long roundUpToMinute(long epochMillis) {
+    return ((epochMillis + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE)
+        * MILLIS_PER_MINUTE;
+  }
+
+  private static long effectiveRestartInterval(
+      RouteEntity route, RallyConfigurationEntity configuration) {
+    if (route.getRestartIntervalMillis() != null) {
+      return route.getRestartIntervalMillis();
+    }
+    return configuration.getDefaultRestartIntervalMillis() == null
+        ? 0L
+        : configuration.getDefaultRestartIntervalMillis();
   }
 }

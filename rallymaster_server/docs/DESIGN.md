@@ -66,3 +66,10 @@ The server runs as the Spring Boot executable jar with the `production` profile.
 
 ServiceBuilder owns generated base classes. Custom repositories, service implementations, controllers, API DTOs, and competition services are the extension points. Preserve custom extension code before regeneration.
 
+# Route variants and timing speed model
+
+`RouteInstruction.speedMode` is an enum with `INHERIT`, `RALLY_SPEED`, and `CUSTOM` values. `CUSTOM` requires a positive `speed`; the other two modes persist a null speed. Existing null speeds map to `INHERIT` and existing populated speeds map to `CUSTOM`.
+
+The timing-plan calculator maintains an active speed. It starts with `Route.defaultSpeed` (falling back to the rally configuration default), calculates the leg to an instruction with the current active speed, then updates that speed according to the instruction's mode. `RALLY_SPEED` reloads the current route default speed, allowing a copied route to use its own speed without modifying its copied instructions.
+
+Route copying is a custom transactional service operation, not a generic CRUD create. It clones the planning graph into new entity IDs while intentionally excluding operational aggregates and calculated timing data.

@@ -2,6 +2,7 @@ package com.rallyapp.rallymaster.model.base;
 
 import com.rallyapp.rallymaster.model.Route;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
+import com.rallyapp.rallymaster.model.RouteInstructionSpeedMode;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
@@ -24,6 +25,10 @@ public interface BaseRouteInstruction<ROUTE>
 
   public RouteInstructionInstructionType getInstructionType ();
   public void setInstructionType (RouteInstructionInstructionType instructionType);
+  
+
+  public RouteInstructionSpeedMode getSpeedMode ();
+  public void setSpeedMode (RouteInstructionSpeedMode speedMode);
   
 
   public Double getSpeed ();

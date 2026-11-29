@@ -273,6 +273,45 @@ public class RouteServiceImpl
     }
   }
 
+  @Override
+  @Transactional
+  public RouteDTO copyRoute(Long routeId, String name, Double defaultSpeed) throws ServiceException {
+    RouteDTO source = get(routeId);
+    if (source == null) throw new ServiceException("Route " + routeId + " was not found.");
+    if (name == null || name.isBlank()) throw new ServiceException("A name is required for the copied route.");
+    RouteDTO copy = new RouteDTO();
+    copy.setName(name.trim());
+    copy.setDescription(source.getDescription());
+    copy.setStatus(RouteStatus.PLAN);
+    copy.setDefaultSpeed(defaultSpeed == null ? source.getDefaultSpeed() : defaultSpeed);
+    copy.setRestartIntervalMillis(source.getRestartIntervalMillis());
+    copy.setDefaultPauseDurationMillis(source.getDefaultPauseDurationMillis());
+    copy.setTimeZone(source.getTimeZone());
+    copy.setCarZeroStartEpochMillis(source.getCarZeroStartEpochMillis());
+    copy.setMaximumCheckpointScore(source.getMaximumCheckpointScore());
+    copy.setOrganizationId(source.getOrganizationId());
+    copy.setRallyId(source.getRallyId());
+    RouteDTO created = create(copy);
+
+    RoutePlanDTO plan = new RoutePlanDTO();
+    for (var existing : routeInstructionPersistence.findAllForRoute(routeId)) {
+      var item = routeInstructionService.get(existing.getId());
+      item.setId(null);
+      item.setRouteId(created.getId());
+      item.setOrganizationId(created.getOrganizationId());
+      plan.getRouteInstructions().add(item);
+    }
+    for (var existing : checkpointPersistence.findAllForRoute(routeId)) {
+      var item = checkpointService.get(existing.getId());
+      item.setId(null);
+      item.setRouteId(created.getId());
+      item.setOrganizationId(created.getOrganizationId());
+      plan.getCheckpoints().add(item);
+    }
+    savePlan(created.getId(), plan);
+    return get(created.getId());
+  }
+
   private static void detachFromRoute(RouteEntity route, RouteItemEntity item) {
     if (route.getItems() != null) {
       route.getItems().removeIf(existing -> item.getId().equals(existing.getId()));

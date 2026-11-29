@@ -13,4 +13,7 @@ public interface RouteService extends BaseRouteService<RouteDTO,Long>
 
 	/** Removes a derived timing plan before route instructions or controls change. */
 	void invalidateTimingPlan(Long routeId) throws ServiceException;
+
+	/** Creates a planning route with a cloned editable item graph. */
+	RouteDTO copyRoute(Long routeId, String name, Double defaultSpeed) throws ServiceException;
 }

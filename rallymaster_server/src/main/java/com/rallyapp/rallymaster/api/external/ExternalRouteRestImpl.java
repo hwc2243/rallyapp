@@ -98,9 +98,15 @@ public class ExternalRouteRestImpl
             point.getRouteItem().getId(),
             formatter.format(Instant.ofEpochMilli(point.getCarZeroIdealArrivalEpochMillis())),
             speed));
-        if (point.getRouteItem() instanceof RouteInstructionEntity instruction
-            && instruction.getSpeed() != null) {
-          speed = instruction.getSpeed();
+        if (point.getRouteItem() instanceof RouteInstructionEntity instruction) {
+          if (instruction.getSpeedMode()
+              == com.rallyapp.rallymaster.model.RouteInstructionSpeedMode.RALLY_SPEED) {
+            speed = route.getDefaultSpeed();
+          } else if ((instruction.getSpeedMode()
+              == com.rallyapp.rallymaster.model.RouteInstructionSpeedMode.CUSTOM
+              || instruction.getSpeedMode() == null) && instruction.getSpeed() != null) {
+            speed = instruction.getSpeed();
+          }
         }
       }
       return ResponseEntity.ok(new RouteTimingPlanViewResponse(plan.getVersion(), points));
@@ -119,6 +125,19 @@ public class ExternalRouteRestImpl
       return ResponseEntity.ok(routeTimingPlanCalculationService.calculateForRoute(routeId));
     } catch (ServiceException ex) {
       logger.warn("Unable to calculate timing plan for route {}: {}", routeId, ex.getMessage());
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
+  @PostMapping("/{routeId}/copy")
+  public ResponseEntity<RouteDTO> copyRoute(@PathVariable Long routeId,
+      @RequestBody RouteCopyRequest request) {
+    try {
+      if (request == null) return ResponseEntity.badRequest().build();
+      return ResponseEntity.status(HttpStatus.CREATED)
+          .body(routeService.copyRoute(routeId, request.name(), request.defaultSpeed()));
+    } catch (ServiceException ex) {
+      logger.warn("Unable to copy route {}: {}", routeId, ex.getMessage());
       return ResponseEntity.badRequest().build();
     }
   }

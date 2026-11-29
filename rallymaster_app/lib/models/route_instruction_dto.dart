@@ -1,5 +1,3 @@
-
-
 class RouteInstructionDto {
   const RouteInstructionDto({
     this.id,
@@ -16,31 +14,34 @@ class RouteInstructionDto {
     this.instructionNumber,
     this.instructionText,
     this.instructionType,
+    this.speedMode,
     this.speed,
     this.pauseDurationMillis,
     this.transitDurationMillis,
     this.routeId,
   });
 
-  factory RouteInstructionDto.fromJson(Map<String, dynamic> json) => RouteInstructionDto(
-    serverId: json['id'] as int?,
-    itemType: json['itemType'] as String?,
-    position: json['position'] as int?,
-    latitude: json['latitude'] as double?,
-    longitude: json['longitude'] as double?,
-    heading: json['heading'] as int?,
-    distance: json['distance'] as double?,
-    notes: json['notes'] as String?,
-    deleted: json['deleted'] as bool?,
-    organizationId: json['organizationId'] as int?,
-    instructionNumber: json['instructionNumber'] as int?,
-    instructionText: json['instructionText'] as String?,
-    instructionType: json['instructionType'] as String?,
-    speed: json['speed'] as double?,
-    pauseDurationMillis: json['pauseDurationMillis'] as int?,
-    transitDurationMillis: json['transitDurationMillis'] as int?,
-    routeId: json['routeId'] as int?,
-  );
+  factory RouteInstructionDto.fromJson(Map<String, dynamic> json) =>
+      RouteInstructionDto(
+        serverId: json['id'] as int?,
+        itemType: json['itemType'] as String?,
+        position: json['position'] as int?,
+        latitude: json['latitude'] as double?,
+        longitude: json['longitude'] as double?,
+        heading: json['heading'] as int?,
+        distance: json['distance'] as double?,
+        notes: json['notes'] as String?,
+        deleted: json['deleted'] as bool?,
+        organizationId: json['organizationId'] as int?,
+        instructionNumber: json['instructionNumber'] as int?,
+        instructionText: json['instructionText'] as String?,
+        instructionType: json['instructionType'] as String?,
+        speedMode: json['speedMode'] as String?,
+        speed: json['speed'] as double?,
+        pauseDurationMillis: json['pauseDurationMillis'] as int?,
+        transitDurationMillis: json['transitDurationMillis'] as int?,
+        routeId: json['routeId'] as int?,
+      );
 
   final int? id;
   final int? serverId;
@@ -56,32 +57,34 @@ class RouteInstructionDto {
   final int? instructionNumber;
   final String? instructionText;
   final String? instructionType;
+  final String? speedMode;
   final double? speed;
   final int? pauseDurationMillis;
   final int? transitDurationMillis;
   final int? routeId;
 
-  RouteInstructionDto forOrganizationId(int selectedOrganizationId) => RouteInstructionDto(
-    id: id,
-    serverId: serverId,
-    itemType: itemType,
-    position: position,
-    latitude: latitude,
-    longitude: longitude,
-    heading: heading,
-    distance: distance,
-    notes: notes,
-    deleted: deleted,
-    instructionNumber: instructionNumber,
-    instructionText: instructionText,
-    instructionType: instructionType,
-    speed: speed,
-    pauseDurationMillis: pauseDurationMillis,
-    transitDurationMillis: transitDurationMillis,
-    organizationId: selectedOrganizationId,
-    routeId: routeId,
-  );
-
+  RouteInstructionDto forOrganizationId(int selectedOrganizationId) =>
+      RouteInstructionDto(
+        id: id,
+        serverId: serverId,
+        itemType: itemType,
+        position: position,
+        latitude: latitude,
+        longitude: longitude,
+        heading: heading,
+        distance: distance,
+        notes: notes,
+        deleted: deleted,
+        instructionNumber: instructionNumber,
+        instructionText: instructionText,
+        instructionType: instructionType,
+        speedMode: speedMode,
+        speed: speed,
+        pauseDurationMillis: pauseDurationMillis,
+        transitDurationMillis: transitDurationMillis,
+        organizationId: selectedOrganizationId,
+        routeId: routeId,
+      );
 
   Map<String, dynamic> toJson() => {
     if (serverId != null) 'id': serverId,
@@ -97,9 +100,11 @@ class RouteInstructionDto {
     if (instructionNumber != null) 'instructionNumber': instructionNumber,
     if (instructionText != null) 'instructionText': instructionText,
     if (instructionType != null) 'instructionType': instructionType,
+    if (speedMode != null) 'speedMode': speedMode,
     if (speed != null) 'speed': speed,
     if (pauseDurationMillis != null) 'pauseDurationMillis': pauseDurationMillis,
-    if (transitDurationMillis != null) 'transitDurationMillis': transitDurationMillis,
+    if (transitDurationMillis != null)
+      'transitDurationMillis': transitDurationMillis,
     if (routeId != null) 'routeId': routeId,
   };
 }

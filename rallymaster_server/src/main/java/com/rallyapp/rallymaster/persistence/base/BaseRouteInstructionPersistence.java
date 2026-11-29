@@ -5,6 +5,7 @@ package com.rallyapp.rallymaster.persistence.base;
 
 import com.rallyapp.rallymaster.entity.RouteInstructionEntity;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
+import com.rallyapp.rallymaster.model.RouteInstructionSpeedMode;
 import com.rallyapp.rallymaster.model.RouteItemItemType;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -56,6 +56,7 @@ class _RouteInstructionDetailsDialogState
   late final TextEditingController _pauseController;
   late final TextEditingController _transitDurationController;
   late String _instructionType;
+  late String _speedMode;
 
   bool get _isEditing => widget.initialValue != null;
 
@@ -81,6 +82,8 @@ class _RouteInstructionDetailsDialogState
     );
     _instructionType =
         initial?.instructionType ?? widget.allowedInstructionTypes.first;
+    _speedMode =
+        initial?.speedMode ?? (initial?.speed != null ? 'CUSTOM' : 'INHERIT');
     _speedController = TextEditingController(
       text: (initial?.speed ?? widget.suggestedSpeed)?.toString() ?? '',
     );
@@ -143,18 +146,27 @@ class _RouteInstructionDetailsDialogState
                       _speedController,
                       'Speed for next leg',
                       validator: _validateOptionalNonNegative,
+                      enabled: _speedMode != 'RALLY_SPEED',
                     ),
                   ),
                   if (widget.rallyDefaultSpeed != null)
                     TextButton(
-                      onPressed: () => setState(
-                        () => _speedController.text = widget.rallyDefaultSpeed
-                            .toString(),
-                      ),
+                      onPressed: () => setState(() {
+                        _speedMode = 'RALLY_SPEED';
+                        _speedController.clear();
+                      }),
                       child: const Text('Rally Speed'),
                     ),
                 ],
               ),
+              if (_speedMode == 'RALLY_SPEED')
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'RS — uses route rally speed (${widget.rallyDefaultSpeed})',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               Row(
                 children: [
                   Expanded(
@@ -242,9 +254,11 @@ class _RouteInstructionDetailsDialogState
     TextEditingController controller,
     String label, {
     bool decimal = true,
+    bool enabled = true,
     String? Function(String?)? validator,
   }) => TextFormField(
     controller: controller,
+    enabled: enabled,
     decoration: InputDecoration(labelText: label),
     keyboardType: TextInputType.numberWithOptions(
       decimal: decimal,
@@ -283,7 +297,14 @@ class _RouteInstructionDetailsDialogState
         instructionNumber: widget.instructionNumber,
         instructionText: _nullable(_instructionsController.text),
         instructionType: _instructionType,
-        speed: _optionalDouble(_speedController.text),
+        speedMode: _speedMode == 'RALLY_SPEED'
+            ? 'RALLY_SPEED'
+            : _optionalDouble(_speedController.text) == null
+            ? 'INHERIT'
+            : 'CUSTOM',
+        speed: _speedMode == 'RALLY_SPEED'
+            ? null
+            : _optionalDouble(_speedController.text),
         pauseDurationMillis: _parseDuration(_pauseController.text),
         transitDurationMillis: _instructionType == 'END_TRANSIT'
             ? _parseDuration(_transitDurationController.text)

@@ -17,12 +17,14 @@ class CreateRouteScreen extends StatefulWidget {
     required this.rally,
     required this.accessToken,
     this.initialRoute,
+    this.copySourceRouteId,
   });
 
   final AppSession session;
   final RallyDto rally;
   final Future<String> Function() accessToken;
   final RouteDto? initialRoute;
+  final int? copySourceRouteId;
 
   @override
   State<CreateRouteScreen> createState() => _CreateRouteScreenState();
@@ -42,6 +44,7 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
   String? _error;
 
   bool get _editing => widget.initialRoute != null;
+  bool get _copying => widget.copySourceRouteId != null;
 
   @override
   void initState() {
@@ -51,7 +54,9 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
       _loadRallyDefaults();
       return;
     }
-    _nameController.text = route.name ?? '';
+    _nameController.text = _copying
+        ? '${route.name ?? 'Route'} Copy'
+        : route.name ?? '';
     _descriptionController.text = route.description ?? '';
     _timeZoneController.text = route.timeZone ?? 'America/New_York';
     _maximumScoreController.text = '${route.maximumCheckpointScore ?? 100}';
@@ -162,7 +167,7 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
         httpClient: httpClient,
         tenantProvider: tenantProvider,
       );
-      final value = RouteDto(
+      var value = RouteDto(
         serverId: widget.initialRoute?.serverId,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -175,15 +180,42 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
         restartIntervalMillis: restartInterval,
         defaultPauseDurationMillis: defaultPause,
       ).forOrganizationId(widget.session.organizationId);
-      final route = _editing
+      final route = _copying
+          ? await provider.copyRoute(
+              widget.copySourceRouteId!,
+              name: value.name!,
+              defaultSpeed: defaultSpeed,
+            )
+          : _editing
           ? await provider.update(widget.initialRoute!.serverId!, value)
           : await provider.create(value);
-      if (mounted) Navigator.of(context).pop(route);
+      if (_copying) {
+        value = RouteDto(
+          serverId: route.serverId,
+          name: value.name,
+          description: value.description,
+          rallyId: value.rallyId,
+          status: 'PLAN',
+          timeZone: value.timeZone,
+          carZeroStartEpochMillis: value.carZeroStartEpochMillis,
+          maximumCheckpointScore: value.maximumCheckpointScore,
+          defaultSpeed: value.defaultSpeed,
+          restartIntervalMillis: value.restartIntervalMillis,
+          defaultPauseDurationMillis: value.defaultPauseDurationMillis,
+        ).forOrganizationId(widget.session.organizationId);
+        final updated = await provider.update(route.serverId!, value);
+        if (mounted) Navigator.of(context).pop(updated);
+      } else if (mounted)
+        Navigator.of(context).pop(route);
     } catch (error) {
       if (mounted) {
         setState(
           () => _error =
-              'Unable to ${_editing ? 'save' : 'create'} route: $error',
+              'Unable to ${_editing
+                  ? 'save'
+                  : _copying
+                  ? 'copy'
+                  : 'create'} route: $error',
         );
       }
     } finally {
@@ -290,7 +322,15 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_editing ? 'Edit route' : 'New route')),
+    appBar: AppBar(
+      title: Text(
+        _editing
+            ? 'Edit route'
+            : _copying
+            ? 'Copy route'
+            : 'New route',
+      ),
+    ),
     body: SafeArea(
       child: Form(
         key: _formKey,
@@ -430,8 +470,16 @@ class _CreateRouteScreenState extends State<CreateRouteScreen> {
                   : const Icon(Icons.add),
               label: Text(
                 _saving
-                    ? (_editing ? 'Saving…' : 'Creating…')
-                    : (_editing ? 'Save route' : 'Create route'),
+                    ? (_editing
+                          ? 'Saving…'
+                          : _copying
+                          ? 'Copying…'
+                          : 'Creating…')
+                    : (_editing
+                          ? 'Save route'
+                          : _copying
+                          ? 'Copy route'
+                          : 'Create route'),
               ),
             ),
           ],

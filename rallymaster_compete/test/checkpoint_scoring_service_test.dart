@@ -96,6 +96,52 @@ void main() {
     expect(scores[10]?.points, 0);
     expect(scores[30]?.points, 0);
   });
+
+  test('rounds the individual car segment start after restart spacing', () {
+    // Car zero reaches the restart at 12:03:20. With one minute of restart
+    // interval, car zero's next segment starts at 12:05:00. Car 1 has a
+    // 30-second spacing, so its own start is ceil(12:03:20 + 1:00 + :30),
+    // also 12:05:00—not 12:05:30.
+    final package = CompetitionRoutePackage(
+      routeId: 1,
+      rallyId: 1,
+      timingPlanVersion: 1,
+      carZeroStartEpochMillis: baseTime,
+      timeZone: 'America/New_York',
+      distanceUnit: 'MILES',
+      scoringUnit: 'SECONDS',
+      carStartIntervalMillis: const Duration(seconds: 30).inMilliseconds,
+      restartIntervalMillis: const Duration(minutes: 1).inMilliseconds,
+      maximumCheckpointScore: 100,
+      acquisitionRadiusMeters: 150,
+      checkpoints: [
+        checkpoint(
+          id: 20,
+          position: 3,
+          arrival:
+              baseTime + const Duration(minutes: 3, seconds: 20).inMilliseconds,
+          type: 'RESTART',
+        ),
+        // Two minutes after car zero's 12:05:00 next-segment start.
+        checkpoint(
+          id: 30,
+          position: 4,
+          arrival: baseTime + const Duration(minutes: 7).inMilliseconds,
+        ),
+      ],
+    );
+
+    final scores = service.calculate(
+      routePackage: package,
+      carNumber: 1,
+      crossings: [
+        crossing(30, baseTime + const Duration(minutes: 7).inMilliseconds),
+      ],
+      allowances: const [],
+    );
+
+    expect(scores[30]?.points, 0);
+  });
 }
 
 CompetitionCheckpoint checkpoint({

@@ -11,10 +11,12 @@ class RegistrationScreen extends StatefulWidget {
     super.key,
     required this.rally,
     required this.route,
+    this.registrationDefaults,
   });
 
   final DiscoveredRally rally;
   final DiscoveredRoute route;
+  final CompetitionRegistration? registrationDefaults;
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -35,6 +37,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _password = TextEditingController();
   var _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final defaults = widget.registrationDefaults;
+    if (defaults == null) return;
+    _driverFirstName.text = defaults.driverFirstName ?? '';
+    _driverLastName.text = defaults.driverLastName ?? '';
+    _navigatorFirstName.text = defaults.navigatorFirstName ?? '';
+    _navigatorLastName.text = defaults.navigatorLastName ?? '';
+    _carNumber.text = defaults.carNumber.toString();
+  }
 
   @override
   void dispose() {
@@ -104,7 +118,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           _error = error.statusCode == 401
               ? 'The event password was not accepted.'
               : error.statusCode == 409
-              ? 'That car number or this device is already registered for this rally.'
+              ? 'That car number or this device is already registered for this route.'
               : 'Unable to register right now. Please try again.';
         });
       }

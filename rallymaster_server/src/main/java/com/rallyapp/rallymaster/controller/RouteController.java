@@ -132,6 +132,52 @@ public class RouteController {
     return "route/form";
   }
 
+  @GetMapping("/{routeId}/copy")
+  public String copyRouteForm(@PathVariable Long rallyId, @PathVariable Long routeId, ModelMap model)
+      throws ServiceException {
+    RallyDTO rally = rally(rallyId);
+    RouteDTO source = route(rallyId, routeId);
+    RouteDTO copy = new RouteDTO();
+    copy.setName((source.getName() == null ? "Route" : source.getName()) + " Copy");
+    copy.setDescription(source.getDescription());
+    copy.setDefaultSpeed(source.getDefaultSpeed());
+    copy.setRestartIntervalMillis(source.getRestartIntervalMillis());
+    copy.setDefaultPauseDurationMillis(source.getDefaultPauseDurationMillis());
+    copy.setTimeZone(source.getTimeZone());
+    copy.setCarZeroStartEpochMillis(source.getCarZeroStartEpochMillis());
+    copy.setMaximumCheckpointScore(source.getMaximumCheckpointScore());
+    populateRouteForm(model, rally, copy, formatStart(copy));
+    model.put("copying", true);
+    model.put("sourceRouteId", routeId);
+    return "route/form";
+  }
+
+  @PostMapping("/{routeId}/copy")
+  public String copyRoute(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @ModelAttribute("route") RouteDTO submitted,
+      @RequestParam(required = false) String carZeroStartLocal,
+      @RequestParam(required = false) String restartInterval,
+      @RequestParam(required = false) String defaultPauseDuration,
+      BindingResult bindingResult, ModelMap model) throws ServiceException {
+    RallyDTO rally = rally(rallyId);
+    applySchedule(submitted, carZeroStartLocal, restartInterval, defaultPauseDuration, bindingResult);
+    validateRoute(submitted, bindingResult);
+    if (bindingResult.hasErrors()) {
+      populateRouteForm(model, rally, submitted, carZeroStartLocal);
+      model.put("copying", true); model.put("sourceRouteId", routeId);
+      return "route/form";
+    }
+    RouteDTO copied = routeService.copyRoute(routeId, submitted.getName().trim(), submitted.getDefaultSpeed());
+    // Apply editable copied schedule fields after cloning the item graph.
+    copied.setDescription(submitted.getDescription()); copied.setTimeZone(submitted.getTimeZone());
+    copied.setCarZeroStartEpochMillis(submitted.getCarZeroStartEpochMillis());
+    copied.setRestartIntervalMillis(submitted.getRestartIntervalMillis());
+    copied.setDefaultPauseDurationMillis(submitted.getDefaultPauseDurationMillis());
+    copied.setMaximumCheckpointScore(submitted.getMaximumCheckpointScore());
+    routeService.update(copied);
+    return "redirect:/rally/" + rallyId + "/routes/" + copied.getId();
+  }
+
   @GetMapping("/{routeId}/view")
   public String viewRoute(@PathVariable Long rallyId, @PathVariable Long routeId, ModelMap model)
       throws ServiceException {
@@ -338,16 +384,25 @@ public class RouteController {
       var configuration = rallyConfigurationPersistence.findFirstByRally_Id(rallyId);
       Double speed = route.getDefaultSpeed() != null ? route.getDefaultSpeed()
           : configuration == null ? null : configuration.getDefaultSpeed();
+      boolean rallySpeed = route.getDefaultSpeed() != null;
       var timingPoints = new ArrayList<TimingPointView>();
       for (var point : plan.getPoints().stream()
           .sorted(Comparator.comparing(point -> point.getRouteItem().getPosition(),
               Comparator.nullsLast(Comparator.naturalOrder())))
           .toList()) {
         timingPoints.add(timingPointView(point, formatter.format(
-            Instant.ofEpochMilli(point.getCarZeroIdealArrivalEpochMillis())), speed));
-        if (point.getRouteItem() instanceof com.rallyapp.rallymaster.entity.RouteInstructionEntity instruction
-            && instruction.getSpeed() != null) {
-          speed = instruction.getSpeed();
+            Instant.ofEpochMilli(point.getCarZeroIdealArrivalEpochMillis())), speed, rallySpeed));
+        if (point.getRouteItem() instanceof com.rallyapp.rallymaster.entity.RouteInstructionEntity instruction) {
+          if (instruction.getSpeedMode()
+              == com.rallyapp.rallymaster.model.RouteInstructionSpeedMode.RALLY_SPEED) {
+            speed = route.getDefaultSpeed();
+            rallySpeed = true;
+          } else if ((instruction.getSpeedMode()
+              == com.rallyapp.rallymaster.model.RouteInstructionSpeedMode.CUSTOM
+              || instruction.getSpeedMode() == null) && instruction.getSpeed() != null) {
+            speed = instruction.getSpeed();
+            rallySpeed = false;
+          }
         }
       }
       model.put("timingPoints", timingPoints);
@@ -783,7 +838,8 @@ public class RouteController {
   }
 
   private static TimingPointView timingPointView(
-      com.rallyapp.rallymaster.entity.RouteTimingPointEntity point, String arrival, Double speed) {
+      com.rallyapp.rallymaster.entity.RouteTimingPointEntity point, String arrival, Double speed,
+      boolean rallySpeed) {
     var item = point.getRouteItem();
     String label;
     String pause = "—";
@@ -797,9 +853,10 @@ public class RouteController {
     } else {
       label = item.getItemType().name();
     }
-    return new TimingPointView(label, item.getDistance(), arrival, speed, pause);
+    return new TimingPointView(label, item.getDistance(), arrival,
+        speed == null ? null : speed + (rallySpeed ? " (Rally Speed)" : ""), pause);
   }
 
   /** Presentation data deliberately avoids exposing persistence entities to the template. */
-  public record TimingPointView(String item, Double distance, String arrival, Double speed, String pause) {}
+  public record TimingPointView(String item, Double distance, String arrival, String speed, String pause) {}
 }

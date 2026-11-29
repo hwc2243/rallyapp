@@ -58,7 +58,8 @@ public class RallyEntryManagementService {
 
   /**
    * Updates the editable team details while preserving registered device ids.
-   * A car number is unique across the rally, even when it has multiple routes.
+   * A car number is unique within a route. A multi-day rally creates a separate
+   * entry for each route, allowing a team to register for each day independently.
    */
   @Transactional
   public CompetitorEntryResponse updateForRoute(
@@ -77,10 +78,10 @@ public class RallyEntryManagementService {
       throw new IllegalArgumentException("Complete team details and a positive car number are required.");
     }
     RallyEntryEntity conflict = rallyEntryPersistence
-        .findFirstByOrganizationIdAndRallyIdAndCarNumber(
-            route.getOrganizationId(), route.getRally().getId(), carNumber);
+        .findFirstByOrganizationIdAndRouteIdAndCarNumber(
+            route.getOrganizationId(), route.getId(), carNumber);
     if (conflict != null && !entry.getId().equals(conflict.getId())) {
-      throw new IllegalArgumentException("That car number is already registered for this rally.");
+      throw new IllegalArgumentException("That car number is already registered for this route.");
     }
     entry.setCarNumber(carNumber);
     entry.setDriverFirstName(driverFirstName.trim());

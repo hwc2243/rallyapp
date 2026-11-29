@@ -75,15 +75,15 @@ public abstract class BaseRallyEntryServiceImpl<D extends RallyEntryDTO & Multit
   }
 
   @Override
-  public D fetchByOrganizationIdAndRallyIdAndCarNumber (Long rallyId, Long carNumber)
+  public D fetchByOrganizationIdAndRouteIdAndCarNumber (Long routeId, Long carNumber)
   {
-	return toDto(baseRallyEntryPersistence.findFirstByOrganizationIdAndRallyIdAndCarNumber(tenantDiscriminator.getOrganizationId(),rallyId, carNumber));
+	return toDto(baseRallyEntryPersistence.findFirstByOrganizationIdAndRouteIdAndCarNumber(tenantDiscriminator.getOrganizationId(),routeId, carNumber));
   }
 
   @Override
-  public D fetchByOrganizationIdAndRallyIdAndPrimaryDeviceId (Long rallyId, String primaryDeviceId)
+  public D fetchByOrganizationIdAndRouteIdAndPrimaryDeviceId (Long routeId, String primaryDeviceId)
   {
-	return toDto(baseRallyEntryPersistence.findFirstByOrganizationIdAndRallyIdAndPrimaryDeviceId(tenantDiscriminator.getOrganizationId(),rallyId, primaryDeviceId));
+	return toDto(baseRallyEntryPersistence.findFirstByOrganizationIdAndRouteIdAndPrimaryDeviceId(tenantDiscriminator.getOrganizationId(),routeId, primaryDeviceId));
   }
 
 
@@ -101,9 +101,9 @@ public abstract class BaseRallyEntryServiceImpl<D extends RallyEntryDTO & Multit
   }
 
   @Override
-  public List<D> findByRouteId (Long routeId)
+  public List<D> findByRallyId (Long rallyId)
   {
-    return toDtos(baseRallyEntryPersistence.findByOrganizationIdAndRoute_Id(tenantDiscriminator.getOrganizationId(), routeId));
+    return toDtos(baseRallyEntryPersistence.findByOrganizationIdAndRally_Id(tenantDiscriminator.getOrganizationId(), rallyId));
   }
   @Override
   public Collection<CompetitorCheckpointResultDTO> getCheckpointResults (ID id) throws ServiceException

@@ -10,6 +10,7 @@ import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.persistence.CheckpointPersistence;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -42,13 +43,14 @@ public class CompetitionDiscoveryService {
     validateLocation(latitude, longitude);
     Map<Long, DiscoveredRally> rallies = new LinkedHashMap<>();
     for (RouteEntity route : routePersistence.findByStatus(RouteStatus.ACTIVE)) {
-      if (route.getRally() == null || route.getRally().getId() == null
-          || route.getRally().getDate() == null || route.getId() == null) {
+      if (route.getRally() == null || route.getRally().getId() == null || route.getId() == null) {
         continue;
       }
       RallyConfigurationEntity configuration =
           rallyConfigurationPersistence.findFirstByRally_Id(route.getRally().getId());
-      if (!isToday(route.getRally().getDate(), configuration)) {
+      // A rally can span more than one calendar day.  A route's scheduled car-zero
+      // start, not the rally's original date, determines whether it is discoverable.
+      if (!isScheduledToday(route, configuration)) {
         continue;
       }
       List<CheckpointEntity> starts = checkpointPersistence.findAllForRouteAndCheckpointType(
@@ -75,8 +77,8 @@ public class CompetitionDiscoveryService {
     RallyConfigurationEntity configuration =
         rallyConfigurationPersistence.findFirstByRally_Id(rallyId);
     return routePersistence.findByRally_IdAndStatus(rallyId, RouteStatus.ACTIVE).stream()
-        .filter(route -> route.getRally() != null && route.getRally().getDate() != null)
-        .filter(route -> isToday(route.getRally().getDate(), configuration))
+        .filter(route -> route.getRally() != null)
+        .filter(route -> isScheduledToday(route, configuration))
         .map(route -> new DiscoveredRouteResponse(route.getId(), route.getName()))
         .toList();
   }
@@ -91,17 +93,41 @@ public class CompetitionDiscoveryService {
     return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  private static boolean isToday(LocalDate rallyDate, RallyConfigurationEntity configuration) {
-    ZoneId timeZone = DEFAULT_TIME_ZONE;
-    if (configuration != null && configuration.getTimeZone() != null
-        && !configuration.getTimeZone().isBlank()) {
+  static boolean isScheduledToday(RouteEntity route, RallyConfigurationEntity configuration) {
+    ZoneId timeZone = resolveTimeZone(route, configuration);
+    return isScheduledOn(route, configuration, LocalDate.now(timeZone));
+  }
+
+  /**
+   * Returns whether a route is scheduled on a given local calendar day.  This is
+   * deliberately route based: a multi-day rally retains one rally date, while
+   * each active route has its own scheduled start.
+   */
+  static boolean isScheduledOn(RouteEntity route, RallyConfigurationEntity configuration,
+      LocalDate date) {
+    if (route == null || route.getCarZeroStartEpochMillis() == null || date == null) {
+      return false;
+    }
+    return Instant.ofEpochMilli(route.getCarZeroStartEpochMillis())
+        .atZone(resolveTimeZone(route, configuration))
+        .toLocalDate()
+        .equals(date);
+  }
+
+  private static ZoneId resolveTimeZone(RouteEntity route,
+      RallyConfigurationEntity configuration) {
+    String configuredTimeZone = route == null ? null : route.getTimeZone();
+    if ((configuredTimeZone == null || configuredTimeZone.isBlank()) && configuration != null) {
+      configuredTimeZone = configuration.getTimeZone();
+    }
+    if (configuredTimeZone != null && !configuredTimeZone.isBlank()) {
       try {
-        timeZone = ZoneId.of(configuration.getTimeZone());
+        return ZoneId.of(configuredTimeZone);
       } catch (RuntimeException ignored) {
         // A malformed configuration must not make public discovery fail.
       }
     }
-    return rallyDate.equals(LocalDate.now(timeZone));
+    return DEFAULT_TIME_ZONE;
   }
 
   private static void validateLocation(double latitude, double longitude) {

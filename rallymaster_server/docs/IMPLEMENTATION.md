@@ -58,3 +58,9 @@ java -jar target/rallymaster-server-0.0.1-SNAPSHOT.jar \
 
 Before deployment, back up PostgreSQL, apply the migration, confirm `/actuator/health`, and exercise browser login plus a protected API request.
 
+# Route-copy and speed-source implementation
+
+1. Add `speedMode` to `routeInstruction` in `service.xml` and regenerate generated model, entity, DTO, mapper, and client artifacts.
+2. Add validation for each speed mode and update timing-plan calculation to resolve `RALLY_SPEED` from the route default at calculation time.
+3. Implement a transactional route-copy service and authenticated web/external entry points. Clone route items and their subtype fields; do not clone timing plans or competition data.
+4. Add mobile and web copy actions plus NRI speed-source controls. Recalculate the copied route before publish.

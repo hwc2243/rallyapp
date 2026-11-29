@@ -10,6 +10,7 @@ import com.rallyapp.rallymaster.entity.RouteTimingPlanEntity;
 import com.rallyapp.rallymaster.entity.RouteTimingPointEntity;
 import com.rallyapp.rallymaster.model.CheckpointCheckpointType;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
+import com.rallyapp.rallymaster.model.RouteInstructionSpeedMode;
 import com.rallyapp.rallymaster.model.RouteTimingPlanDistanceUnit;
 import com.rallyapp.rallymaster.model.RouteTimingPlanScoringUnit;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
@@ -140,7 +141,19 @@ public class RouteTimingPlanCalculationServiceImpl
       points.add(point);
 
       if (item instanceof RouteInstructionEntity instruction) {
-        if (instruction.getSpeed() != null) speed = instruction.getSpeed();
+        RouteInstructionSpeedMode speedMode = instruction.getSpeedMode();
+        if (speedMode == RouteInstructionSpeedMode.RALLY_SPEED) {
+          if (route.getDefaultSpeed() == null || route.getDefaultSpeed() <= 0) {
+            throw new ServiceException("An instruction uses Rally Speed, but the route has no positive default speed.");
+          }
+          speed = route.getDefaultSpeed();
+        } else if (speedMode == RouteInstructionSpeedMode.CUSTOM
+            || (speedMode == null && instruction.getSpeed() != null)) {
+          if (instruction.getSpeed() == null || instruction.getSpeed() <= 0) {
+            throw new ServiceException("A custom instruction speed must be positive.");
+          }
+          speed = instruction.getSpeed();
+        }
         if (instruction.getPauseDurationMillis() != null) {
           segmentOffset += instruction.getPauseDurationMillis();
         }

@@ -10,10 +10,10 @@ import java.util.List;
 
 public interface BaseRallyEntryService<D extends BaseRallyEntryDTO, ID> extends EntityService<D, ID> {
 
-	public D fetchByOrganizationIdAndRallyIdAndCarNumber (Long rallyId, Long carNumber);
+	public D fetchByOrganizationIdAndRouteIdAndCarNumber (Long routeId, Long carNumber);
 
-	public D fetchByOrganizationIdAndRallyIdAndPrimaryDeviceId (Long rallyId, String primaryDeviceId);
-	public List<D> findByRouteId (Long routeId);
+	public D fetchByOrganizationIdAndRouteIdAndPrimaryDeviceId (Long routeId, String primaryDeviceId);
+	public List<D> findByRallyId (Long rallyId);
 	public Collection<CompetitorCheckpointResultDTO> getCheckpointResults (ID id) throws ServiceException;
 	public Collection<CompetitorTimeAllowanceDTO> getTimeAllowances (ID id) throws ServiceException;
 }

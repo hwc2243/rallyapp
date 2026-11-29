@@ -1137,18 +1137,31 @@ class _DownloadedCheckpointsScreenState
               ? checkpoint
               : latest,
         );
-    final carZeroMillis = latestRestart == null
-        ? routePackage.carZeroStartEpochMillis
-        : latestRestart.nextSegmentCarZeroStartEpochMillis;
-    if (carZeroMillis == null) return '—';
     final carOffset =
         widget.carNumber *
         (routePackage.carStartIntervalMillis ??
             const Duration(minutes: 1).inMilliseconds);
+    final carZeroMillis = latestRestart == null
+        ? routePackage.carZeroStartEpochMillis
+        : latestRestart.carZeroIdealArrivalEpochMillis == null
+        ? null
+        : _roundUpToMinute(
+            latestRestart.carZeroIdealArrivalEpochMillis! +
+                (routePackage.restartIntervalMillis ?? 0) +
+                carOffset,
+          );
+    if (carZeroMillis == null) return '—';
     return _formatTime(
-      DateTime.fromMillisecondsSinceEpoch(carZeroMillis + carOffset).toLocal(),
+      DateTime.fromMillisecondsSinceEpoch(
+        latestRestart == null ? carZeroMillis + carOffset : carZeroMillis,
+      ).toLocal(),
     );
   }
+
+  int _roundUpToMinute(int epochMillis) =>
+      ((epochMillis + Duration.millisecondsPerMinute - 1) ~/
+          Duration.millisecondsPerMinute) *
+      Duration.millisecondsPerMinute;
 
   Widget _timeAllowanceControls() => Row(
     children: [

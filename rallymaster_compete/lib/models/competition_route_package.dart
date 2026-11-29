@@ -11,6 +11,7 @@ class CompetitionRoutePackage {
     required this.distanceUnit,
     required this.scoringUnit,
     required this.carStartIntervalMillis,
+    this.restartIntervalMillis,
     required this.maximumCheckpointScore,
     this.rallySpeed,
     required this.acquisitionRadiusMeters,
@@ -28,6 +29,7 @@ class CompetitionRoutePackage {
     distanceUnit: json['distanceUnit'] as String?,
     scoringUnit: json['scoringUnit'] as String?,
     carStartIntervalMillis: (json['carStartIntervalMillis'] as num?)?.toInt(),
+    restartIntervalMillis: (json['restartIntervalMillis'] as num?)?.toInt(),
     maximumCheckpointScore: (json['maximumCheckpointScore'] as num?)?.toInt(),
     rallySpeed: (json['rallySpeed'] as num?)?.toDouble(),
     acquisitionRadiusMeters:
@@ -49,6 +51,7 @@ class CompetitionRoutePackage {
   final String? distanceUnit;
   final String? scoringUnit;
   final int? carStartIntervalMillis;
+  final int? restartIntervalMillis;
   final int? maximumCheckpointScore;
   final double? rallySpeed;
   final double acquisitionRadiusMeters;
@@ -63,6 +66,7 @@ class CompetitionRoutePackage {
     'distanceUnit': distanceUnit,
     'scoringUnit': scoringUnit,
     'carStartIntervalMillis': carStartIntervalMillis,
+    'restartIntervalMillis': restartIntervalMillis,
     'maximumCheckpointScore': maximumCheckpointScore,
     'rallySpeed': rallySpeed,
     'checkpointAcquisitionRadiusMeters': acquisitionRadiusMeters,

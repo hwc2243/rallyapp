@@ -55,10 +55,26 @@ class _SelectDiscoveredRouteScreenState
           ),
         );
       } else {
+        CompetitionRegistration? registrationDefaults;
+        if (deviceId != null) {
+          try {
+            registrationDefaults = await _apiClient.mostRecentRallyRegistration(
+              rallyId: widget.rally.id,
+              deviceId: deviceId,
+            );
+          } on CompetitionApiException {
+            // Prefill is a convenience. An unavailable prior entry must not
+            // stop the competitor from registering the selected route.
+          }
+        }
+        if (!mounted) return;
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                RegistrationScreen(rally: widget.rally, route: route),
+            builder: (_) => RegistrationScreen(
+              rally: widget.rally,
+              route: route,
+              registrationDefaults: registrationDefaults,
+            ),
           ),
         );
       }

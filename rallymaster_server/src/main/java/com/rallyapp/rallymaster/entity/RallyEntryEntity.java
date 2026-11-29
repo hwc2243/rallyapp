@@ -18,11 +18,11 @@ import java.io.Serializable;
 @Table(name="rally_entry",
        uniqueConstraints = {
                @UniqueConstraint(columnNames = {
-                       "rally_id", 
+                       "route_id",
                        "carNumber"
                }),
                @UniqueConstraint(columnNames = {
-                       "rally_id", 
+                       "route_id",
                        "primaryDeviceId"
                })
        }

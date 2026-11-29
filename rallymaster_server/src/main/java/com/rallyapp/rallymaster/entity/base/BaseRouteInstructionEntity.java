@@ -6,6 +6,7 @@ import com.rallyapp.rallymaster.entity.RouteItemEntity;
 import com.rallyapp.rallymaster.model.base.BaseRouteInstruction;
 import com.rallyapp.rallymaster.model.RouteInstruction;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
+import com.rallyapp.rallymaster.model.RouteInstructionSpeedMode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,6 +47,10 @@ public abstract class BaseRouteInstructionEntity
   @Column
   @Enumerated(EnumType.STRING)
   protected RouteInstructionInstructionType instructionType = null;
+  
+  @Column
+  @Enumerated(EnumType.STRING)
+  protected RouteInstructionSpeedMode speedMode = null;
   
   @Column
   protected Double speed = null;
@@ -89,6 +94,16 @@ public abstract class BaseRouteInstructionEntity
   public void setInstructionType (RouteInstructionInstructionType instructionType)
   {
     this.instructionType = instructionType;
+  }
+
+  public RouteInstructionSpeedMode getSpeedMode ()
+  {
+    return this.speedMode;
+  }
+  
+  public void setSpeedMode (RouteInstructionSpeedMode speedMode)
+  {
+    this.speedMode = speedMode;
   }
 
   public Double getSpeed ()

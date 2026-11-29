@@ -27,6 +27,7 @@ public class CompetitionApiSecurityConfiguration {
             .requestMatchers(HttpMethod.GET, "/api/compete/routes/*/checkpoints").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/routes/*/package").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/registrations/routes/*").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/compete/registrations/rallies/*/most-recent").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/authenticate").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/registrations").permitAll()
             .requestMatchers(HttpMethod.DELETE, "/api/compete/registrations/*").permitAll()

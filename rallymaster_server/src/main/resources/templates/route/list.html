@@ -37,6 +37,9 @@
             <a class="btn btn-sm btn-outline-primary"
                th:href="@{/rally/{rallyId}/routes/{routeId}/view(rallyId=${rally.id},routeId=${route.id})}"
                aria-label="View route" title="View route"><i class="bi bi-eye"></i></a>
+            <a class="btn btn-sm btn-outline-secondary"
+               th:href="@{/rally/{rallyId}/routes/{routeId}/copy(rallyId=${rally.id},routeId=${route.id})}"
+               aria-label="Copy route" title="Copy route"><i class="bi bi-copy"></i></a>
             <a class="btn btn-sm btn-outline-secondary" th:if="${route.status.name() == 'PLAN'}"
                th:href="@{/rally/{rallyId}/routes/{routeId}/settings(rallyId=${rally.id},routeId=${route.id})}"
                aria-label="Edit route settings" title="Edit route settings"><i class="bi bi-pencil"></i></a>

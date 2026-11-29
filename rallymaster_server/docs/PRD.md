@@ -70,3 +70,14 @@ Telemetry stores the calculated intercept and GPS samples captured within the ch
 - Backup-device QR enrollment.
 - Live location tracking, alerts, SOS, withdrawal, and public scoreboards.
 
+# Route variants and instruction speed source
+
+## Route copies for speed variants
+
+A rallymaster can create a new planning route by copying an existing route. This supports a rally with otherwise-identical routes that run at different rally speeds. A copied route starts in `PLANNING` status and retains the source route's route items, canonical ordering, locations, NRI/checkpoint details, route schedule settings, and instruction speed choices. It does not copy timing plans, registrations, competitors, results, telemetry, or published/active state. The new route must be recalculated and published independently.
+
+## Instruction speed source
+
+An NRI can either leave the current speed unchanged, set a specific speed, or explicitly return to the route's rally speed. `RALLY_SPEED` is valid only when the route has a positive default speed. The planner presents a Rally Speed action next to the speed entry only in that case; route tables render this selection as `RS`.
+
+The selected speed applies to the following leg. A timing plan begins at the route default speed, calculates travel to each NRI using the active speed, then applies that NRI's speed source for subsequent travel.

@@ -872,6 +872,9 @@ class PlanComponentState extends ConsumerState<PlanComponent> {
         .whereType<RouteInstructionDto>();
     for (final instruction in instructions.toList().reversed) {
       if (instruction.speed != null) return instruction.speed;
+      if (instruction.speedMode == 'RALLY_SPEED') {
+        return widget.session.route?.defaultSpeed;
+      }
     }
     return widget.session.route?.defaultSpeed;
   }
