@@ -23,23 +23,26 @@ public class CompetitionRegistrationRest {
       competitionRegistrationLookupService;
   private final CompetitionRegistrationService competitionRegistrationService;
   private final CompetitionBackupPairingService competitionBackupPairingService;
+  private final com.rallyapp.rallymaster.competition.CompetitionDeviceCredentialAuthority credentialAuthority;
 
   public CompetitionRegistrationRest(
       CompetitionRegistrationService competitionRegistrationService,
       CompetitionBackupPairingService competitionBackupPairingService,
+      com.rallyapp.rallymaster.competition.CompetitionDeviceCredentialAuthority credentialAuthority,
       com.rallyapp.rallymaster.competition.CompetitionRegistrationLookupService
           competitionRegistrationLookupService) {
     this.competitionRegistrationService = competitionRegistrationService;
     this.competitionBackupPairingService = competitionBackupPairingService;
     this.competitionRegistrationLookupService = competitionRegistrationLookupService;
+    this.credentialAuthority = credentialAuthority;
   }
 
   @PostMapping("/{entryId}/backup-pairing")
   public ResponseEntity<CompetitionBackupPairingResponse> createBackupPairing(
       @PathVariable Long entryId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+      @RequestHeader(name = "Authorization", required = false) String authorization) {
     try {
-      return ResponseEntity.ok(competitionBackupPairingService.create(entryId, deviceId));
+      return ResponseEntity.ok(competitionBackupPairingService.create(entryId, authorization));
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     } catch (CompetitionRegistrationException ex) {
@@ -60,9 +63,9 @@ public class CompetitionRegistrationRest {
   @DeleteMapping("/{entryId}/backup-device")
   public ResponseEntity<Void> removeBackupDevice(
       @PathVariable Long entryId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+      @RequestHeader(name = "Authorization", required = false) String authorization) {
     try {
-      competitionBackupPairingService.remove(entryId, deviceId);
+      competitionBackupPairingService.remove(entryId, authorization);
       return ResponseEntity.noContent().build();
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -75,6 +78,15 @@ public class CompetitionRegistrationRest {
       @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
     CompetitionRegistrationResponse registration =
         competitionRegistrationLookupService.find(routeId, deviceId);
+    return registration == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(registration);
+  }
+
+  @PostMapping("/routes/{routeId}/credential")
+  public ResponseEntity<CompetitionRegistrationResponse> recoverCredential(
+      @PathVariable Long routeId,
+      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+    CompetitionRegistrationResponse registration = competitionRegistrationLookupService
+        .recoverCredential(routeId, deviceId, credentialAuthority);
     return registration == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(registration);
   }
 

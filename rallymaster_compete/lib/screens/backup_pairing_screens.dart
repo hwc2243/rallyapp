@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/discovered_rally.dart';
 import '../services/competition_api_client.dart';
 import '../services/competition_device_identity.dart';
+import '../services/competition_device_credential_store.dart';
 import 'route_confirmation_screen.dart';
 
 /// Displays the one-time QR code a primary device uses to pair its backup.
@@ -57,7 +58,7 @@ class _BackupPairingCodeScreenState extends State<BackupPairingCodeScreen> {
     try {
       await _api.removeBackupDevice(
         entryId: widget.entryId,
-        deviceId: await CompetitionDeviceIdentity.getOrCreate(),
+        credential: await CompetitionDeviceCredentialStore.read() ?? '',
       );
       if (mounted) await _create();
     } on CompetitionApiException catch (error) {
@@ -89,10 +90,12 @@ class _BackupPairingCodeScreenState extends State<BackupPairingCodeScreen> {
       _error = null;
     });
     try {
-      final deviceId = await CompetitionDeviceIdentity.getOrCreate();
+      final credential = await CompetitionDeviceCredentialStore.read();
+      if (credential == null)
+        throw StateError('This primary device must register again.');
       final pairing = await _api.createBackupPairing(
         entryId: widget.entryId,
-        deviceId: deviceId,
+        credential: credential,
       );
       if (mounted) setState(() => _pairing = pairing);
     } on CompetitionApiException catch (error) {
@@ -232,6 +235,10 @@ class _BackupPairingScanScreenState extends State<BackupPairingScanScreen> {
         pairingCode: code,
         deviceId: await CompetitionDeviceIdentity.getOrCreate(),
       );
+      if (pairing.deviceCredential == null) {
+        throw StateError('The server did not issue a backup credential.');
+      }
+      await CompetitionDeviceCredentialStore.save(pairing.deviceCredential!);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(

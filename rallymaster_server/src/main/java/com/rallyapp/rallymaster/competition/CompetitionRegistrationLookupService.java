@@ -4,6 +4,7 @@ import com.rallyapp.rallymaster.api.compete.CompetitionRegistrationResponse;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
 import com.rallyapp.rallymaster.model.RouteStatus;
+import com.rallyapp.rallymaster.model.CompetitionDeviceCredentialDeviceRole;
 import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,25 @@ public class CompetitionRegistrationLookupService {
     }
     if (entry == null) return null;
     return CompetitionRegistrationService.response(entry, deviceRole);
+  }
+
+  /** Restores a credential for a pre-credential registration without changing its entry or results. */
+  @Transactional
+  public CompetitionRegistrationResponse recoverCredential(Long routeId, String deviceId,
+      CompetitionDeviceCredentialAuthority credentials) {
+    CompetitionRegistrationResponse response = find(routeId, deviceId);
+    if (response == null) return null;
+    RallyEntryEntity entry = "BACKUP".equals(response.deviceRole())
+        ? rallyEntryPersistence.findFirstByRouteAndBackupDeviceId(routeId, deviceId)
+        : rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
+    if (entry == null) return null;
+    credentials.revoke(entry, "BACKUP".equals(response.deviceRole())
+        ? CompetitionDeviceCredentialDeviceRole.BACKUP : CompetitionDeviceCredentialDeviceRole.PRIMARY);
+    return new CompetitionRegistrationResponse(response.entryId(), response.rallyId(), response.routeId(),
+        response.carNumber(), response.deviceRole(), response.driverFirstName(), response.driverLastName(),
+        response.navigatorFirstName(), response.navigatorLastName(), response.rallyStartEpochMillis(),
+        credentials.issue(entry, "BACKUP".equals(response.deviceRole())
+            ? CompetitionDeviceCredentialDeviceRole.BACKUP : CompetitionDeviceCredentialDeviceRole.PRIMARY));
   }
 
   /**

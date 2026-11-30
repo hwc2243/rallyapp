@@ -1,0 +1,8 @@
+package com.rallyapp.rallymaster.service;
+
+import com.rallyapp.rallymaster.dto.CompetitorCheckpointBackupEvidenceDTO;
+import com.rallyapp.rallymaster.service.base.BaseCompetitorCheckpointBackupEvidenceService;
+
+public interface CompetitorCheckpointBackupEvidenceService extends BaseCompetitorCheckpointBackupEvidenceService<CompetitorCheckpointBackupEvidenceDTO,Long>
+{
+}

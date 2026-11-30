@@ -20,7 +20,7 @@ import java.util.Map;
 @RequestMapping("/api/compete/routes")
 public class CompetitionTelemetryRest {
   private static final Logger logger = LoggerFactory.getLogger(CompetitionTelemetryRest.class);
-  private static final String DEVICE_ID_HEADER = "X-Competition-Device-Id";
+  private static final String AUTHORIZATION_HEADER = "Authorization";
   private final CompetitionTelemetryUploadService telemetryUploadService;
 
   public CompetitionTelemetryRest(CompetitionTelemetryUploadService telemetryUploadService) {
@@ -30,11 +30,11 @@ public class CompetitionTelemetryRest {
   @PostMapping("/{routeId}/telemetry")
   public ResponseEntity<?> upload(
       @PathVariable Long routeId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId,
+      @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String authorization,
       @RequestBody CompetitionTelemetryUploadRequest request) {
     try {
       return ResponseEntity.status(HttpStatus.CREATED)
-          .body(telemetryUploadService.upload(routeId, deviceId, request));
+          .body(telemetryUploadService.upload(routeId, authorization, request));
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     } catch (CompetitionTelemetryException ex) {

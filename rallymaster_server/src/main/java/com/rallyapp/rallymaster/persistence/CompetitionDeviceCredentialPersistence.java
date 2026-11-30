@@ -1,0 +1,9 @@
+package com.rallyapp.rallymaster.persistence;
+
+import com.rallyapp.rallymaster.entity.CompetitionDeviceCredentialEntity;
+import com.rallyapp.rallymaster.persistence.base.BaseCompetitionDeviceCredentialPersistence;
+
+public interface CompetitionDeviceCredentialPersistence extends BaseCompetitionDeviceCredentialPersistence<CompetitionDeviceCredentialEntity,Long>
+{
+	CompetitionDeviceCredentialEntity findFirstByCredentialId(String credentialId);
+} 

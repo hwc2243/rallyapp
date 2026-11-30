@@ -3,7 +3,7 @@
 This list tracks work intentionally deferred while the competitor-registration
 foundation is built.
 
-## Publish an entire rally
+## Publish an entire rally and freeze route packages
 
 - [ ] Add an authorized RallyMaster **Publish rally** action in the
   RallyMaster app. It should be available from the rally-level workflow rather
@@ -26,6 +26,12 @@ foundation is built.
   for competitor registration.
 - [ ] Decide whether the password may be changed after a rally is published.
   If it can, invalidate outstanding short-lived registration tokens.
+- [ ] Create a versioned, immutable competition route package when each route
+  is published. Registrations and submitted results must retain the package
+  version used by the competing device, even if a later administrative change
+  is made to planning data.
+- [ ] Make the route-package download return the published snapshot rather
+  than live planning entities, and reject planning edits for active routes.
 
 ## Competition registration and device access
 

@@ -5,6 +5,7 @@ import com.rallyapp.rallymaster.api.compete.CompetitionCheckpointResultSubmissio
 import com.rallyapp.rallymaster.entity.CheckpointEntity;
 import com.rallyapp.rallymaster.entity.CompetitorCheckpointResultEntity;
 import com.rallyapp.rallymaster.entity.CompetitorTimeAllowanceEntity;
+import com.rallyapp.rallymaster.entity.CompetitorTimeAllowanceSnapshotEntity;
 import com.rallyapp.rallymaster.entity.RallyConfigurationEntity;
 import com.rallyapp.rallymaster.entity.RallyEntryEntity;
 import com.rallyapp.rallymaster.entity.RouteEntity;
@@ -18,6 +19,7 @@ import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.persistence.CheckpointPersistence;
 import com.rallyapp.rallymaster.persistence.CompetitorCheckpointResultPersistence;
 import com.rallyapp.rallymaster.persistence.CompetitorTimeAllowancePersistence;
+import com.rallyapp.rallymaster.persistence.CompetitorTimeAllowanceSnapshotPersistence;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
 import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
 import com.rallyapp.rallymaster.persistence.RoutePersistence;
@@ -33,28 +35,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompetitionResultSubmissionService {
   private static final long MILLIS_PER_MINUTE = 60_000L;
   private final RoutePersistence routes;
-  private final RallyEntryPersistence entries;
+  private final CompetitionDeviceCredentialAuthority credentialAuthority;
   private final CheckpointPersistence checkpoints;
   private final RouteTimingPlanPersistence plans;
   private final RallyConfigurationPersistence configurations;
   private final CompetitorCheckpointResultPersistence results;
   private final CompetitorTimeAllowancePersistence allowances;
+  private final CompetitorTimeAllowanceSnapshotPersistence allowanceSnapshots;
 
-  public CompetitionResultSubmissionService(RoutePersistence routes, RallyEntryPersistence entries,
+  public CompetitionResultSubmissionService(RoutePersistence routes,
+      CompetitionDeviceCredentialAuthority credentialAuthority,
       CheckpointPersistence checkpoints, RouteTimingPlanPersistence plans,
       RallyConfigurationPersistence configurations, CompetitorCheckpointResultPersistence results,
-      CompetitorTimeAllowancePersistence allowances) {
-    this.routes = routes; this.entries = entries; this.checkpoints = checkpoints;
+      CompetitorTimeAllowancePersistence allowances,
+      CompetitorTimeAllowanceSnapshotPersistence allowanceSnapshots) {
+    this.routes = routes; this.credentialAuthority = credentialAuthority; this.checkpoints = checkpoints;
     this.plans = plans; this.configurations = configurations; this.results = results;
     this.allowances = allowances;
+    this.allowanceSnapshots = allowanceSnapshots;
   }
 
   @Transactional
-  public CompetitionCheckpointResultSubmissionResponse submitResult(Long routeId, String deviceId,
+  public CompetitionCheckpointResultSubmissionResponse submitResult(Long routeId, String authorization,
       CompetitionCheckpointResultSubmissionRequest request) {
     requireResult(request);
-    RouteEntity route = authorizedRoute(routeId, deviceId);
-    RallyEntryEntity entry = entry(routeId, deviceId);
+    RouteEntity route = authorizedRoute(routeId, authorization);
+    RallyEntryEntity entry = credentialAuthority.authorize(authorization, routeId, true);
     CompetitorCheckpointResultEntity prior = results
         .findFirstByOrganizationIdAndRallyEntryIdAndSubmissionId(
             entry.getOrganizationId(), entry.getId(), request.submissionId());
@@ -126,20 +132,26 @@ public class CompetitionResultSubmissionService {
     allowance.setRecordedAt(request.actualArrival().atZone(ZoneOffset.UTC).toLocalDateTime());
     allowance.setAmountMillis(appliedTa);
     allowances.save(allowance);
+    // Lock the primary device's final, editable segment TA only when the
+    // target control is crossed. This is what backup evidence later uses.
+    CompetitorTimeAllowanceSnapshotEntity snapshot = allowanceSnapshots
+        .findFirstByOrganizationIdAndRallyEntryIdAndCheckpointId(
+            entry.getOrganizationId(), entry.getId(), checkpoint.getId());
+    if (snapshot == null) snapshot = new CompetitorTimeAllowanceSnapshotEntity();
+    snapshot.setOrganizationId(entry.getOrganizationId());
+    snapshot.setRallyEntry(entry); snapshot.setRoute(route); snapshot.setCheckpoint(checkpoint);
+    snapshot.setAmountMillis(appliedTa);
+    snapshot.setRecordedAt(request.actualArrival().atZone(ZoneOffset.UTC).toLocalDateTime());
+    allowanceSnapshots.save(snapshot);
     return response(saved);
   }
 
-  private RouteEntity authorizedRoute(Long routeId, String deviceId) {
-    if (routeId == null || blank(deviceId)) throw new CompetitionAuthenticationException();
+  private RouteEntity authorizedRoute(Long routeId, String authorization) {
+    credentialAuthority.authorize(authorization, routeId, true);
     RouteEntity route = routes.findById(routeId).orElseThrow(CompetitionAuthenticationException::new);
     if (route.getStatus() != RouteStatus.ACTIVE) throw new CompetitionAuthenticationException();
     return route;
   }
-  private RallyEntryEntity entry(Long routeId, String deviceId) {
-    RallyEntryEntity entry = entries.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
-    if (entry == null) throw new CompetitionAuthenticationException(); return entry;
-  }
-
   /**
    * Calculates a competitor's target from the same segment-start rule shown
    * in Compete. A RESTART retains its exact plan arrival; the next segment's

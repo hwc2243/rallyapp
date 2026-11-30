@@ -157,7 +157,7 @@ class RallyMapState extends State<RallyMap> {
                               _RouteItemLabel(
                                 text: item.item.itemType == 'NRI'
                                     ? 'NRI ${item.routeInstruction?.instructionNumber ?? ''}'
-                                    : 'CHKPT ${item.checkpoint?.checkpointNumber ?? ''}',
+                                    : 'CP ${item.checkpoint?.checkpointNumber ?? ''}',
                               ),
                             ],
                           ),

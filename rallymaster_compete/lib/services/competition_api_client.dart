@@ -138,6 +138,26 @@ class CompetitionApiClient {
     );
   }
 
+  Future<CompetitionRegistration?> recoverCredential({
+    required int routeId,
+    required String deviceId,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/registrations/routes/$routeId/credential'),
+      headers: {
+        'Accept': 'application/json',
+        'X-Competition-Device-Id': deviceId,
+      },
+    );
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200)
+      throw CompetitionApiException(response.statusCode, response.body);
+    return CompetitionRegistration.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   /// Gets this device's latest registration for the rally to prefill a new
   /// route/day registration. A response here is not a registration for the
   /// currently selected route.
@@ -177,14 +197,14 @@ class CompetitionApiClient {
 
   Future<CompetitionBackupPairing> createBackupPairing({
     required int entryId,
-    required String deviceId,
+    required String credential,
   }) async {
     final response = await _client.post(
       Uri.parse(defaultBaseUrl)
           .resolve('/api/compete/registrations/$entryId/backup-pairing'),
       headers: {
         'Accept': 'application/json',
-        'X-Competition-Device-Id': deviceId,
+        'Authorization': 'Bearer $credential',
       },
     );
     if (response.statusCode != 200) {
@@ -197,12 +217,12 @@ class CompetitionApiClient {
 
   Future<void> removeBackupDevice({
     required int entryId,
-    required String deviceId,
+    required String credential,
   }) async {
     final response = await _client.delete(
       Uri.parse(defaultBaseUrl)
           .resolve('/api/compete/registrations/$entryId/backup-device'),
-      headers: {'X-Competition-Device-Id': deviceId},
+      headers: {'Authorization': 'Bearer $credential'},
     );
     if (response.statusCode != 204) {
       throw CompetitionApiException(response.statusCode, response.body);
@@ -232,14 +252,14 @@ class CompetitionApiClient {
 
   Future<List<CompetitionCheckpoint>> downloadCheckpoints({
     required int routeId,
-    required String deviceId,
+    required String credential,
   }) async {
     final response = await _client.get(
       Uri.parse(defaultBaseUrl)
           .resolve('/api/compete/routes/$routeId/checkpoints'),
       headers: {
         'Accept': 'application/json',
-        'X-Competition-Device-Id': deviceId,
+        'Authorization': 'Bearer $credential',
       },
     );
     if (response.statusCode != 200) {
@@ -256,13 +276,13 @@ class CompetitionApiClient {
 
   Future<CompetitionRoutePackage> downloadRoutePackage({
     required int routeId,
-    required String deviceId,
+    required String credential,
   }) async {
     final response = await _client.get(
       Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/package'),
       headers: {
         'Accept': 'application/json',
-        'X-Competition-Device-Id': deviceId,
+        'Authorization': 'Bearer $credential',
       },
     );
     if (response.statusCode != 200) {
@@ -273,9 +293,28 @@ class CompetitionApiClient {
     );
   }
 
+  Future<CompetitionScoreboard> scoreboard({
+    required int routeId,
+    required String credential,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/scoreboard'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+    );
+    if (response.statusCode != 200)
+      throw CompetitionApiException(response.statusCode);
+    return CompetitionScoreboard.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   Future<CompetitionTelemetryUploadResult> uploadTelemetry({
     required int routeId,
-    required String deviceId,
+    required String credential,
     required Iterable<CheckpointCrossing> crossings,
   }) async {
     final response = await _client.post(
@@ -284,7 +323,7 @@ class CompetitionApiClient {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'X-Competition-Device-Id': deviceId,
+        'Authorization': 'Bearer $credential',
       },
       body: jsonEncode({
         'checkpoints': crossings
@@ -304,7 +343,7 @@ class CompetitionApiClient {
 
   Future<String> submitResult({
     required int routeId,
-    required String deviceId,
+    required String credential,
     required PendingResultSubmission result,
   }) async {
     final response = await _client.post(
@@ -312,7 +351,7 @@ class CompetitionApiClient {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'X-Competition-Device-Id': deviceId,
+        'Authorization': 'Bearer $credential',
       },
       body: jsonEncode({
         'submissionId': result.submissionId,
@@ -333,6 +372,57 @@ class CompetitionApiClient {
       throw CompetitionApiException(response.statusCode, response.body);
     return (jsonDecode(response.body) as Map<String, dynamic>)['status']
         as String;
+  }
+
+  Future<void> submitBackupEvidence({
+    required int routeId,
+    required String credential,
+    required CheckpointCrossing crossing,
+    required int appliedTaMillis,
+    required int? clientPoints,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/backup-evidence'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+      body: jsonEncode({
+        'submissionId':
+            '${crossing.checkpointId}-${crossing.occurredAt.toUtc().millisecondsSinceEpoch}',
+        'checkpointId': crossing.checkpointId,
+        'actualArrivalEpochMillis': crossing.occurredAt
+            .toUtc()
+            .millisecondsSinceEpoch,
+        'primaryAppliedTaMillis': appliedTaMillis,
+        'clientPoints': clientPoints,
+      }),
+    );
+    if (response.statusCode != 204)
+      throw CompetitionApiException(response.statusCode, response.body);
+  }
+
+  Future<void> saveTimeAllowanceSnapshot({
+    required int routeId,
+    required String credential,
+    required int checkpointId,
+    required int amountMillis,
+  }) async {
+    final response = await _client.put(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/time-allowance-snapshot'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+      body: jsonEncode({
+        'checkpointId': checkpointId,
+        'amountMillis': amountMillis,
+      }),
+    );
+    if (response.statusCode != 204)
+      throw CompetitionApiException(response.statusCode, response.body);
   }
 
   Map<String, Object?>? _telemetryRecord(CheckpointCrossing crossing) {
@@ -399,6 +489,54 @@ class CompetitionAuthentication {
   final String registrationToken;
 }
 
+class CompetitionScoreboard {
+  const CompetitionScoreboard({
+    required this.finalResults,
+    required this.checkpoints,
+    required this.competitors,
+  });
+  factory CompetitionScoreboard.fromJson(Map<String, dynamic> json) =>
+      CompetitionScoreboard(
+        finalResults: json['finalResults'] as bool? ?? false,
+        checkpoints: (json['checkpoints'] as List<dynamic>? ?? const [])
+            .map(
+              (value) =>
+                  (value as Map<String, dynamic>)['checkpointNumber'] as num,
+            )
+            .map((value) => value.toInt())
+            .toList(growable: false),
+        competitors: (json['competitors'] as List<dynamic>? ?? const [])
+            .map(
+              (value) => CompetitionScoreboardRow.fromJson(
+                value as Map<String, dynamic>,
+              ),
+            )
+            .toList(growable: false),
+      );
+  final bool finalResults;
+  final List<int> checkpoints;
+  final List<CompetitionScoreboardRow> competitors;
+}
+
+class CompetitionScoreboardRow {
+  const CompetitionScoreboardRow({
+    required this.carNumber,
+    required this.points,
+    required this.totalPoints,
+  });
+  factory CompetitionScoreboardRow.fromJson(Map<String, dynamic> json) =>
+      CompetitionScoreboardRow(
+        carNumber: (json['carNumber'] as num?)?.toInt(),
+        points: (json['points'] as List<dynamic>? ?? const [])
+            .map((value) => (value as num?)?.toInt())
+            .toList(growable: false),
+        totalPoints: (json['totalPoints'] as num?)?.toInt() ?? 0,
+      );
+  final int? carNumber;
+  final List<int?> points;
+  final int totalPoints;
+}
+
 class CompetitionRegistration {
   const CompetitionRegistration({
     required this.entryId,
@@ -409,6 +547,7 @@ class CompetitionRegistration {
     this.navigatorFirstName,
     this.navigatorLastName,
     this.rallyStartEpochMillis,
+    this.deviceCredential,
   });
 
   factory CompetitionRegistration.fromJson(Map<String, dynamic> json) =>
@@ -421,6 +560,7 @@ class CompetitionRegistration {
         navigatorFirstName: json['navigatorFirstName'] as String?,
         navigatorLastName: json['navigatorLastName'] as String?,
         rallyStartEpochMillis: (json['rallyStartEpochMillis'] as num?)?.toInt(),
+        deviceCredential: json['deviceCredential'] as String?,
       );
 
   final int entryId;
@@ -431,6 +571,7 @@ class CompetitionRegistration {
   final String? navigatorFirstName;
   final String? navigatorLastName;
   final int? rallyStartEpochMillis;
+  final String? deviceCredential;
 }
 
 class CompetitionBackupPairing {
@@ -447,6 +588,7 @@ class CompetitionBackupPairing {
     this.navigatorFirstName,
     this.navigatorLastName,
     this.rallyStartEpochMillis,
+    this.deviceCredential,
     this.pairingCode,
     this.expiresAtEpochMillis,
   });
@@ -465,6 +607,7 @@ class CompetitionBackupPairing {
         navigatorFirstName: json['navigatorFirstName'] as String?,
         navigatorLastName: json['navigatorLastName'] as String?,
         rallyStartEpochMillis: (json['rallyStartEpochMillis'] as num?)?.toInt(),
+        deviceCredential: json['deviceCredential'] as String?,
         pairingCode: json['pairingCode'] as String?,
         expiresAtEpochMillis: (json['expiresAtEpochMillis'] as num?)?.toInt(),
       );
@@ -481,6 +624,7 @@ class CompetitionBackupPairing {
   final String? navigatorFirstName;
   final String? navigatorLastName;
   final int? rallyStartEpochMillis;
+  final String? deviceCredential;
   final String? pairingCode;
   final int? expiresAtEpochMillis;
 }

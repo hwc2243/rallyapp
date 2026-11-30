@@ -202,6 +202,18 @@ public class ExternalRouteRestImpl
     } catch (IllegalStateException ex) { return ResponseEntity.badRequest().build(); }
   }
 
+  @PostMapping("/{routeId}/checkpoints/{checkpointId}/drop")
+  public ResponseEntity<Void> dropCompetitionCheckpoint(@PathVariable Long routeId,
+      @PathVariable Long checkpointId, @RequestBody CompetitionCheckpointDropRequest request) {
+    try {
+      competitionScoringResolutionService.dropControl(routeId, checkpointId,
+          request == null ? null : request.reason());
+      return ResponseEntity.noContent().build();
+    } catch (AccessDeniedException ex) { return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    } catch (NoSuchElementException ex) { return ResponseEntity.notFound().build();
+    } catch (IllegalArgumentException | IllegalStateException ex) { return ResponseEntity.badRequest().build(); }
+  }
+
   @GetMapping("/{routeId}/competitors/{entryId}/telemetry")
   @Override
   public ResponseEntity<CompetitorTelemetryViewResponse> getCompetitorTelemetry(

@@ -11,5 +11,6 @@ public record CompetitionRegistrationResponse(
     String driverLastName,
     String navigatorFirstName,
     String navigatorLastName,
-    Long rallyStartEpochMillis) {
+    Long rallyStartEpochMillis,
+    String deviceCredential) {
 }

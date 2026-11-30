@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/discovered_rally.dart';
 import '../services/competition_api_client.dart';
 import '../services/competition_device_identity.dart';
+import '../services/competition_device_credential_store.dart';
 import 'route_confirmation_screen.dart';
 
 class RegistrationScreen extends StatefulWidget {
@@ -85,6 +86,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         deviceId: await CompetitionDeviceIdentity.getOrCreate(),
       );
       await _saveRegistration(registration);
+      if (registration.deviceCredential == null) {
+        throw StateError('The server did not issue a device credential.');
+      }
+      await CompetitionDeviceCredentialStore.save(
+        registration.deviceCredential!,
+      );
       if (!mounted) return;
       await showDialog<void>(
         context: context,

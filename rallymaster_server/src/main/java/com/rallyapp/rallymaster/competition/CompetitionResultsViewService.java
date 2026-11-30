@@ -80,8 +80,8 @@ public class CompetitionResultsViewService {
             && "TIMED_CONTROL".equals(value.getCheckpoint().getCheckpointType().getName()))
         .count();
     return new CompetitionResultCompetitorResponse(
-        team.entryId(), team.carNumber(), fullName(team.driverFirstName(), team.driverLastName()),
-        fullName(team.navigatorFirstName(), team.navigatorLastName()), provisionalTotalScore, officialTotalScore, completedTimedControls,
+        team.entryId(), team.carNumber(), lastName(team.driverLastName()),
+        lastName(team.navigatorLastName()), provisionalTotalScore, officialTotalScore, completedTimedControls,
         reviewRequired, checkpoints);
   }
 
@@ -107,4 +107,5 @@ public class CompetitionResultsViewService {
   private static String fullName(String first, String last) {
     return ((first == null ? "" : first) + " " + (last == null ? "" : last)).trim();
   }
+  private static String lastName(String value) { return value == null ? "" : value.trim(); }
 }

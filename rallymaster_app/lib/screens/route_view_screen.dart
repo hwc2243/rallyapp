@@ -65,7 +65,7 @@ class _RouteViewScreenState extends State<RouteViewScreen> {
 
   String _item(RouteItemDisplay item) => item.item.itemType == 'NRI'
       ? 'NRI ${item.instructionNumber ?? ''}'
-      : 'CHKPT ${item.checkpoint?.checkpointNumber ?? ''}';
+      : 'CP ${item.checkpoint?.checkpointNumber ?? ''}';
   String _description(RouteItemDisplay item) => item.item.itemType == 'NRI'
       ? (item.routeInstruction?.instructionText ?? '')
       : ([

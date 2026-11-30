@@ -202,7 +202,7 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Exclude control'),
+        title: const Text('Drop control for everyone'),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -215,7 +215,7 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Exclude'),
+            child: const Text('Drop control'),
           ),
         ],
       ),
@@ -240,6 +240,31 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
         widget.route.serverId!,
         result.resultId!,
       );
+      await _load();
+    } finally {
+      provider.dispose();
+      tenant.dispose();
+      client.client.close();
+    }
+  }
+
+  Future<void> _dropControl(CompetitionCheckpointResult result) async {
+    final checkpointId = result.checkpointId;
+    final routeId = widget.route.serverId;
+    if (checkpointId == null || routeId == null) return;
+    final reason = await _reason();
+    if (!mounted || reason == null || reason.isEmpty) return;
+    final tenant = TenantDiscriminatorProvider()
+      ..setOrganizationId(widget.session.organizationId);
+    final client = ServiceBuilderHttpClient(
+      baseUrl: ExternalApiClient.defaultApiBaseUrl,
+      headersProvider: () async => {
+        'Authorization': 'Bearer ${await widget.accessToken()}',
+      },
+    );
+    final provider = RouteProvider(httpClient: client, tenantProvider: tenant);
+    try {
+      await provider.dropCompetitionCheckpoint(routeId, checkpointId, reason);
       await _load();
     } finally {
       provider.dispose();
@@ -366,7 +391,7 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
   Widget _competitorCard(CompetitionResultCompetitor competitor) => Card(
     child: ExpansionTile(
       title: Text(
-        'Car ${competitor.carNumber ?? '—'} · ${competitor.driverName}',
+        'Car ${competitor.carNumber ?? '—'} · ${competitor.driverName} / ${competitor.navigatorName}',
       ),
       subtitle: Text(
         '${competitor.completedTimedControls} controls · Official ${competitor.officialTotalScore} · Provisional ${competitor.provisionalTotalScore}${competitor.reviewRequiredCount == 0 ? '' : ' · ${competitor.reviewRequiredCount} review'}',
@@ -383,7 +408,7 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
             padding: const EdgeInsets.all(12),
             child: DataTable(
               columns: const [
-                DataColumn(label: Text('No.')),
+                DataColumn(label: Text('Checkpoint')),
                 DataColumn(label: Text('Type')),
                 DataColumn(label: Text('Expected')),
                 DataColumn(label: Text('Actual')),
@@ -395,7 +420,9 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
                     (result) => DataRow(
                       cells: [
                         DataCell(
-                          Text(result.checkpointNumber?.toString() ?? '—'),
+                          Text(
+                            'CP ${result.checkpointNumber?.toString() ?? '—'}',
+                          ),
                         ),
                         DataCell(
                           Text(
@@ -424,6 +451,8 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
                                       ? _manualOverride(result)
                                       : value == 'CLEAR'
                                       ? _clearResolution(result)
+                                      : value == 'DROP'
+                                      ? _dropControl(result)
                                       : _resolve(result, value),
                                   itemBuilder: (_) => [
                                     PopupMenuItem(
@@ -431,12 +460,12 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
                                       child: Text('Accept server'),
                                     ),
                                     PopupMenuItem(
-                                      value: 'ACCEPT_COMPETITOR',
-                                      child: Text('Accept competitor'),
+                                      value: 'ACCEPT_BACKUP',
+                                      child: Text('Use backup evidence'),
                                     ),
                                     PopupMenuItem(
-                                      value: 'EXCLUDE',
-                                      child: Text('Exclude'),
+                                      value: 'DROP',
+                                      child: Text('Drop control for everyone'),
                                     ),
                                     PopupMenuItem(
                                       value: 'MANUAL_OVERRIDE',

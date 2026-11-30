@@ -5,6 +5,7 @@ import java.util.stream.Stream;
 public enum CompetitorCheckpointResolutionDecision {
   ACCEPT_SERVER("ACCEPT_SERVER"),
   ACCEPT_COMPETITOR("ACCEPT_COMPETITOR"),
+  ACCEPT_BACKUP("ACCEPT_BACKUP"),
   MANUAL_OVERRIDE("MANUAL_OVERRIDE"),
   EXCLUDE("EXCLUDE");
 

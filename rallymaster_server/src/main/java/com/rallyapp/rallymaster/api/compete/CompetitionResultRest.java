@@ -15,15 +15,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/compete/routes")
 public class CompetitionResultRest {
-  private static final String DEVICE_ID_HEADER = "X-Competition-Device-Id";
+  private static final String AUTHORIZATION_HEADER = "Authorization";
   private final CompetitionResultSubmissionService service;
   public CompetitionResultRest(CompetitionResultSubmissionService service) { this.service = service; }
 
   @PostMapping("/{routeId}/results")
   public ResponseEntity<CompetitionCheckpointResultSubmissionResponse> submitResult(@PathVariable Long routeId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId,
+      @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String authorization,
       @RequestBody CompetitionCheckpointResultSubmissionRequest request) {
-    try { return ResponseEntity.ok(service.submitResult(routeId, deviceId, request));
+    try { return ResponseEntity.ok(service.submitResult(routeId, authorization, request));
     } catch (CompetitionAuthenticationException ex) { return ResponseEntity.status(401).build();
     } catch (CompetitionResultSubmissionException ex) { return ResponseEntity.badRequest().build(); }
   }

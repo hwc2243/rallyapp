@@ -1,0 +1,8 @@
+package com.rallyapp.rallymaster.service;
+
+import com.rallyapp.rallymaster.dto.CompetitorTimeAllowanceSnapshotDTO;
+import com.rallyapp.rallymaster.service.base.BaseCompetitorTimeAllowanceSnapshotService;
+
+public interface CompetitorTimeAllowanceSnapshotService extends BaseCompetitorTimeAllowanceSnapshotService<CompetitorTimeAllowanceSnapshotDTO,Long>
+{
+}

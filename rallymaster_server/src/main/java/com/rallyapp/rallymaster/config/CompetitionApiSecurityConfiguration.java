@@ -26,7 +26,9 @@ public class CompetitionApiSecurityConfiguration {
             .requestMatchers(HttpMethod.GET, "/api/compete/events/*/routes").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/routes/*/checkpoints").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/routes/*/package").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/compete/routes/*/scoreboard").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/registrations/routes/*").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/compete/registrations/routes/*/credential").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/compete/registrations/rallies/*/most-recent").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/authenticate").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/registrations").permitAll()
@@ -39,6 +41,8 @@ public class CompetitionApiSecurityConfiguration {
             // X-Competition-Device-Id.  The result controller validates that the
             // device is registered for the active route before accepting data.
             .requestMatchers(HttpMethod.POST, "/api/compete/routes/*/results").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/compete/routes/*/backup-evidence").permitAll()
+            .requestMatchers(HttpMethod.PUT, "/api/compete/routes/*/time-allowance-snapshot").permitAll()
             .anyRequest().denyAll())
         .build();
   }

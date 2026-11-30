@@ -5,6 +5,9 @@ import 'screens/find_rally_screen.dart';
 import 'screens/backup_pairing_screens.dart';
 import 'screens/scoring_screen.dart';
 import 'services/competition_session_store.dart';
+import 'services/competition_api_client.dart';
+import 'services/competition_device_identity.dart';
+import 'services/competition_device_credential_store.dart';
 import 'widgets/rallymaster_compete_about_dialog.dart';
 
 void main() => runApp(const RallyMasterCompeteApp());
@@ -123,6 +126,44 @@ class _ResumeCompetitionScreen extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Continue route'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    final api = CompetitionApiClient();
+                    final registration = await api.recoverCredential(
+                      routeId: session.route.id,
+                      deviceId: await CompetitionDeviceIdentity.getOrCreate(),
+                    );
+                    api.dispose();
+                    if (registration?.deviceCredential == null)
+                      throw StateError('Registration not found.');
+                    await CompetitionDeviceCredentialStore.save(
+                      registration!.deviceCredential!,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Device registration restored. You can continue the route.',
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Unable to restore this device registration.',
+                          ),
+                        ),
+                      );
+                  }
+                },
+                icon: const Icon(Icons.key_outlined),
+                label: const Text('Reregister device'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

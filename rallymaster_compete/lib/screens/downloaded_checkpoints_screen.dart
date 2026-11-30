@@ -20,8 +20,10 @@ import '../services/competition_api_client.dart';
 import '../services/checkpoint_crossing_store.dart';
 import '../services/checkpoint_detection_service.dart';
 import '../services/checkpoint_scoring_service.dart';
+import '../services/competition_device_credential_store.dart';
 import '../services/competition_device_identity.dart';
 import '../services/competition_session_store.dart';
+import 'scoreboard_screen.dart';
 import '../services/time_allowance_store.dart';
 import '../services/result_submission_queue.dart';
 import '../widgets/rallymaster_compete_about_dialog.dart';
@@ -170,11 +172,11 @@ class _DownloadedCheckpointsScreenState
       _error = null;
     });
     try {
-      final deviceId = await CompetitionDeviceIdentity.read();
-      if (deviceId == null) throw const _CheckpointDownloadException();
+      final credential = await CompetitionDeviceCredentialStore.read();
+      if (credential == null) throw const _CheckpointDownloadException();
       final routePackage = await _apiClient.downloadRoutePackage(
         routeId: widget.route.id,
-        deviceId: deviceId,
+        credential: credential,
       );
       await _loadPackage(routePackage);
     } on CompetitionApiException catch (error) {
@@ -369,7 +371,13 @@ class _DownloadedCheckpointsScreenState
     }
     unawaited(_crossingStore.save(widget.route.id, _runId, _crossings.values));
     unawaited(_persistActiveSession());
-    if (!wasFinal && crossing.isFinal) unawaited(_queueResult(crossing));
+    if (!wasFinal && crossing.isFinal) {
+      unawaited(
+        _isBackupDevice
+            ? _submitBackupEvidence(crossing)
+            : _queueResult(crossing),
+      );
+    }
     if (!_routeCompleted && _isStartCheckpoint(crossing.checkpointId)) {
       _requestCalibrationAfterStart();
     }
@@ -442,13 +450,38 @@ class _DownloadedCheckpointsScreenState
     await _submitPendingResults();
   }
 
+  Future<void> _submitBackupEvidence(CheckpointCrossing crossing) async {
+    CompetitionCheckpoint? checkpoint;
+    for (final value in _checkpoints ?? const <CompetitionCheckpoint>[]) {
+      if (value.id == crossing.checkpointId) {
+        checkpoint = value;
+        break;
+      }
+    }
+    if (checkpoint?.type != 'TIMED_CONTROL') return;
+    final credential = await CompetitionDeviceCredentialStore.read();
+    if (credential == null) return;
+    try {
+      await _apiClient.submitBackupEvidence(
+        routeId: widget.route.id,
+        credential: credential,
+        crossing: crossing,
+        appliedTaMillis: _currentSegmentTaMillis(),
+        clientPoints: _scores[crossing.checkpointId]?.points,
+      );
+    } catch (_) {
+      // Backup evidence is review-only. It remains locally available for
+      // telemetry upload if this opportunistic submission cannot be sent.
+    }
+  }
+
   Future<void> _submitPendingResults() async {
     if (_isBackupDevice) return;
     if (_pendingResults.isEmpty || _submittingResults) return;
     _submittingResults = true;
     try {
-      final deviceId = await CompetitionDeviceIdentity.read();
-      if (deviceId == null) {
+      final credential = await CompetitionDeviceCredentialStore.read();
+      if (credential == null) {
         if (mounted) {
           setState(
             () => _lastSubmissionError =
@@ -465,7 +498,7 @@ class _DownloadedCheckpointsScreenState
         try {
           final status = await _apiClient.submitResult(
             routeId: widget.route.id,
-            deviceId: deviceId,
+            credential: credential,
             result: result,
           );
           updated = updated
@@ -543,6 +576,42 @@ class _DownloadedCheckpointsScreenState
       403 => 'Checkpoint submission is not permitted by the server.',
       _ => 'Server error (${error.statusCode}). The result will be retried.',
     };
+  }
+
+  Future<void> _recoverDeviceCredential() async {
+    try {
+      final registration = await _apiClient.recoverCredential(
+        routeId: widget.route.id,
+        deviceId: await CompetitionDeviceIdentity.getOrCreate(),
+      );
+      if (registration?.deviceCredential == null) {
+        throw StateError('The saved registration was not found.');
+      }
+      await CompetitionDeviceCredentialStore.save(
+        registration!.deviceCredential!,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Device registration restored.')),
+        );
+      }
+    } on CompetitionApiException catch (error) {
+      if (mounted) {
+        final message = error.statusCode == 404
+            ? 'Credential recovery is not available on this server yet. Deploy the latest RallyMaster Server.'
+            : 'Unable to restore device registration (server error ${error.statusCode}).';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to restore device registration: $error'),
+          ),
+        );
+      }
+    }
   }
 
   void _playPredictedInterceptSound(int checkpointId) {
@@ -691,15 +760,15 @@ class _DownloadedCheckpointsScreenState
     }
     setState(() => _uploadingTelemetry = true);
     try {
-      final deviceId = await CompetitionDeviceIdentity.read();
-      if (deviceId == null) throw const _CheckpointDownloadException();
+      final credential = await CompetitionDeviceCredentialStore.read();
+      if (credential == null) throw const _CheckpointDownloadException();
       // Route items may have been deleted and recreated after the device
       // captured a crossing. Refresh only for upload validation so stale local
       // diagnostic evidence is preserved but never submitted as a current
       // checkpoint.
       final currentPackage = await _apiClient.downloadRoutePackage(
         routeId: widget.route.id,
-        deviceId: deviceId,
+        credential: credential,
       );
       final activeCheckpointIds = currentPackage.checkpoints
           .map((checkpoint) => checkpoint.id)
@@ -723,7 +792,7 @@ class _DownloadedCheckpointsScreenState
       }
       final result = await _apiClient.uploadTelemetry(
         routeId: widget.route.id,
-        deviceId: deviceId,
+        credential: credential,
         crossings: crossings,
       );
       if (!mounted) return;
@@ -795,6 +864,17 @@ class _DownloadedCheckpointsScreenState
                       ),
                     );
                   }
+                case _CheckpointMenuAction.scoreboard:
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ScoreboardScreen(
+                        rally: widget.rally,
+                        route: widget.route,
+                      ),
+                    ),
+                  );
+                case _CheckpointMenuAction.reregisterDevice:
+                  _recoverDeviceCredential();
                 case _CheckpointMenuAction.about:
                   showDialog<void>(
                     context: context,
@@ -823,6 +903,14 @@ class _DownloadedCheckpointsScreenState
                         : 'Upload telemetry',
                   ),
                 ),
+              const PopupMenuItem(
+                value: _CheckpointMenuAction.scoreboard,
+                child: Text('Live scoreboard'),
+              ),
+              const PopupMenuItem(
+                value: _CheckpointMenuAction.reregisterDevice,
+                child: Text('Reregister device'),
+              ),
               if (!_isBackupDevice)
                 PopupMenuItem(
                   value: _CheckpointMenuAction.retryCheckpointSubmissions,
@@ -1200,7 +1288,7 @@ class _DownloadedCheckpointsScreenState
           scrollDirection: Axis.horizontal,
           child: DataTable(
             columns: const [
-              DataColumn(label: Text('No.')),
+              DataColumn(label: Text('Checkpoint')),
               DataColumn(label: Text('Type')),
               DataColumn(label: Text('Score')),
               DataColumn(label: Text('Time')),
@@ -1210,7 +1298,13 @@ class _DownloadedCheckpointsScreenState
                 .map(
                   (checkpoint) => DataRow(
                     cells: [
-                      DataCell(Text(checkpoint.number?.toString() ?? '—')),
+                      DataCell(
+                        Text(
+                          checkpoint.number == null
+                              ? '—'
+                              : 'CP ${checkpoint.number}',
+                        ),
+                      ),
                       DataCell(Text(_formatType(checkpoint.type))),
                       DataCell(Text(_formatScore(_scores[checkpoint.id]))),
                       DataCell(
@@ -1242,7 +1336,7 @@ class _DownloadedCheckpointsScreenState
           child: SingleChildScrollView(
             child: DataTable(
               columns: const [
-                DataColumn(label: Text('No.')),
+                DataColumn(label: Text('Checkpoint')),
                 DataColumn(label: Text('Type')),
                 DataColumn(label: Text('Name')),
                 DataColumn(label: Text('Distance')),
@@ -1268,7 +1362,9 @@ class _DownloadedCheckpointsScreenState
           )
         : null,
     cells: [
-      DataCell(Text(checkpoint.number?.toString() ?? '—')),
+      DataCell(
+        Text(checkpoint.number == null ? '—' : 'CP ${checkpoint.number}'),
+      ),
       DataCell(Text(_formatType(checkpoint.type))),
       DataCell(
         Text(checkpoint.name?.isNotEmpty == true ? checkpoint.name! : '—'),
@@ -1571,6 +1667,8 @@ enum _CheckpointMenuAction {
   recalibratePrecisionDrive,
   uploadTelemetry,
   retryCheckpointSubmissions,
+  reregisterDevice,
   addBackupDevice,
+  scoreboard,
   about,
 }

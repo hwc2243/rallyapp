@@ -12,6 +12,7 @@ import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
 import com.rallyapp.rallymaster.competition.CompetitionAuthenticationService;
 import com.rallyapp.rallymaster.competition.CompetitionResultsViewService;
 import com.rallyapp.rallymaster.competition.CompetitionScoringResolutionService;
+import com.rallyapp.rallymaster.competition.CompetitionScoreboardService;
 import com.rallyapp.rallymaster.entity.RouteTimingPlanEntity;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
 import com.rallyapp.rallymaster.persistence.RouteTimingPlanPersistence;
@@ -56,6 +57,7 @@ public class RouteController {
   private final CompetitionAuthenticationService competitionAuthenticationService;
   private final CompetitionResultsViewService competitionResultsViewService;
   private final CompetitionScoringResolutionService competitionScoringResolutionService;
+  private final CompetitionScoreboardService competitionScoreboardService;
 
   public RouteController(
       RallyService rallyService,
@@ -67,7 +69,8 @@ public class RouteController {
       RouteTimingPlanPersistence routeTimingPlanPersistence,
       CompetitionAuthenticationService competitionAuthenticationService,
       CompetitionResultsViewService competitionResultsViewService,
-      CompetitionScoringResolutionService competitionScoringResolutionService) {
+      CompetitionScoringResolutionService competitionScoringResolutionService,
+      CompetitionScoreboardService competitionScoreboardService) {
     this.rallyService = rallyService;
     this.routeService = routeService;
     this.routeInstructionService = routeInstructionService;
@@ -78,6 +81,7 @@ public class RouteController {
     this.competitionAuthenticationService = competitionAuthenticationService;
     this.competitionResultsViewService = competitionResultsViewService;
     this.competitionScoringResolutionService = competitionScoringResolutionService;
+    this.competitionScoreboardService = competitionScoreboardService;
   }
 
   @GetMapping
@@ -420,12 +424,39 @@ public class RouteController {
     return "route/results";
   }
 
+  @GetMapping("/{routeId}/scoreboard")
+  public String scoreboard(@PathVariable Long rallyId, @PathVariable Long routeId, ModelMap model)
+      throws ServiceException {
+    model.put("rally", rally(rallyId));
+    model.put("route", route(rallyId, routeId));
+    model.put("scoreboard", competitionScoreboardService.organizerView(routeId));
+    return "route/scoreboard";
+  }
+
   @PostMapping("/{routeId}/results/{resultId}/resolution/clear")
   public String clearResultResolution(@PathVariable Long rallyId, @PathVariable Long routeId,
       @PathVariable Long resultId, RedirectAttributes redirect) throws ServiceException {
     route(rallyId, routeId);
     competitionScoringResolutionService.clear(routeId, resultId);
     redirect.addFlashAttribute("success", "Resolution cleared; server calculation restored.");
+    return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
+  }
+
+  @PostMapping("/{routeId}/results/{resultId}/resolution")
+  public String resolveResult(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long resultId, @RequestParam String decision,
+      @RequestParam(required = false) Long manualPoints,
+      @RequestParam(required = false) String manualResult,
+      @RequestParam(required = false) String reason, RedirectAttributes redirect) throws ServiceException {
+    route(rallyId, routeId);
+    try {
+      competitionScoringResolutionService.resolve(routeId, resultId,
+          new com.rallyapp.rallymaster.api.external.CompetitionCheckpointResolutionRequest(
+              decision, manualPoints, manualResult, reason));
+      redirect.addFlashAttribute("success", "Scoring decision recorded.");
+    } catch (IllegalArgumentException | IllegalStateException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
     return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
   }
 
@@ -437,6 +468,20 @@ public class RouteController {
       competitionScoringResolutionService.finalizeRoute(routeId);
       redirect.addFlashAttribute("success", "Results finalized. The route is complete.");
     } catch (IllegalStateException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
+  }
+
+  @PostMapping("/{routeId}/checkpoints/{checkpointId}/drop")
+  public String dropCheckpoint(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long checkpointId, @RequestParam String reason, RedirectAttributes redirect)
+      throws ServiceException {
+    route(rallyId, routeId);
+    try {
+      competitionScoringResolutionService.dropControl(routeId, checkpointId, reason);
+      redirect.addFlashAttribute("success", "Timed control dropped for every competitor.");
+    } catch (IllegalArgumentException | IllegalStateException ex) {
       redirect.addFlashAttribute("error", ex.getMessage());
     }
     return "redirect:/rally/" + rallyId + "/routes/" + routeId + "/results";
@@ -849,7 +894,7 @@ public class RouteController {
         pause = (instruction.getPauseDurationMillis() / 1000) + " sec";
       }
     } else if (item instanceof com.rallyapp.rallymaster.entity.CheckpointEntity checkpoint) {
-      label = "CHKPT " + checkpoint.getCheckpointNumber();
+      label = "CP " + checkpoint.getCheckpointNumber();
     } else {
       label = item.getItemType().name();
     }

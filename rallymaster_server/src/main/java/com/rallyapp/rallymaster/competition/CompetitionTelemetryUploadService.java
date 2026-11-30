@@ -25,26 +25,26 @@ public class CompetitionTelemetryUploadService {
   private final CheckpointPersistence checkpointPersistence;
   private final CompetitorTelemetryPersistence competitorTelemetryPersistence;
   private final CompetitorTelemetryDataPersistence competitorTelemetryDataPersistence;
-  private final RallyEntryPersistence rallyEntryPersistence;
+  private final CompetitionDeviceCredentialAuthority credentialAuthority;
   private final RoutePersistence routePersistence;
 
   public CompetitionTelemetryUploadService(
       CheckpointPersistence checkpointPersistence,
       CompetitorTelemetryPersistence competitorTelemetryPersistence,
       CompetitorTelemetryDataPersistence competitorTelemetryDataPersistence,
-      RallyEntryPersistence rallyEntryPersistence,
+      CompetitionDeviceCredentialAuthority credentialAuthority,
       RoutePersistence routePersistence) {
     this.checkpointPersistence = checkpointPersistence;
     this.competitorTelemetryPersistence = competitorTelemetryPersistence;
     this.competitorTelemetryDataPersistence = competitorTelemetryDataPersistence;
-    this.rallyEntryPersistence = rallyEntryPersistence;
+    this.credentialAuthority = credentialAuthority;
     this.routePersistence = routePersistence;
   }
 
   @Transactional
   public CompetitionTelemetryUploadResponse upload(
       Long routeId,
-      String deviceId,
+      String authorization,
       CompetitionTelemetryUploadRequest request) {
     if (request == null || request.checkpoints() == null) {
       throw new CompetitionTelemetryException("Checkpoint telemetry is required.");
@@ -54,10 +54,7 @@ public class CompetitionTelemetryUploadService {
     if (route.getStatus() != RouteStatus.ACTIVE) {
       throw new CompetitionAuthenticationException();
     }
-    RallyEntryEntity entry = rallyEntryPersistence.findFirstByRouteAndPrimaryDeviceId(routeId, deviceId);
-    if (entry == null) {
-      throw new CompetitionAuthenticationException();
-    }
+    RallyEntryEntity entry = credentialAuthority.authorize(authorization, routeId, true);
 
     // Validate the complete replacement payload before removing prior
     // diagnostic evidence. A failed upload must leave the last usable set

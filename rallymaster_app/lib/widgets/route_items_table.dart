@@ -62,7 +62,7 @@ class RouteItemsTable extends StatelessWidget {
                               child: Text(
                                 routeItem.item.itemType == 'NRI'
                                     ? 'NRI ${routeItem.instructionNumber ?? ''}'
-                                : 'CHKPT ${routeItem.checkpoint?.checkpointNumber ?? ''}',
+                                    : 'CP ${routeItem.checkpoint?.checkpointNumber ?? ''}',
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),

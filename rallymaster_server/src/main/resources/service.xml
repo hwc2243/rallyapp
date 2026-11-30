@@ -179,6 +179,27 @@
 		</finder>
 	</entity>
 
+	<!-- Opaque, revocable authority for one competing device on one route. The
+		server stores only a hash of the returned credential secret. -->
+	<entity name="competitionDeviceCredential" db-name="competition_device_credential"
+		multitenant="true">
+		<attribute name="credentialId" type="string" />
+		<attribute name="secretHash" type="string" />
+		<attribute name="deviceRole" type="enum" enum-values="PRIMARY,BACKUP" />
+		<attribute name="issuedAt" type="datetime" />
+		<attribute name="lastUsedAt" type="datetime" />
+		<attribute name="revokedAt" type="datetime" />
+
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one"
+			api-reference="none" />
+		<related name="route" entity="route" relationship="many_to_one"
+			api-reference="none" />
+
+		<finder unique="true">
+			<finder-attribute name="credentialId" />
+		</finder>
+	</entity>
+
 	<!--
 		One immutable client result submission for a scored checkpoint. The client
 		calculation is retained as evidence; the server calculation is authoritative.
@@ -234,7 +255,7 @@
 	<entity name="competitorCheckpointResolution" db-name="competitor_checkpoint_resolution"
 		multitenant="true">
 		<attribute name="decision" type="enum"
-			enum-values="ACCEPT_SERVER,ACCEPT_COMPETITOR,MANUAL_OVERRIDE,EXCLUDE" />
+			enum-values="ACCEPT_SERVER,ACCEPT_COMPETITOR,ACCEPT_BACKUP,MANUAL_OVERRIDE,EXCLUDE" />
 		<attribute name="finalPoints" type="long" />
 		<attribute name="finalResult" type="enum"
 			enum-values="EARLY,LATE,ON_TIME,EXCLUDED" />
@@ -248,6 +269,40 @@
 		<finder unique="true">
 			<finder-attribute name="checkpointResult" />
 		</finder>
+	</entity>
+
+	<!-- Latest independently-uploaded backup-device evidence for one team/control.
+		It is never official on its own; RallyMaster explicitly selects it during
+		review, at which point the primary device's TA snapshot is applied. -->
+	<entity name="competitorCheckpointBackupEvidence" db-name="competitor_checkpoint_backup_evidence"
+		multitenant="true">
+		<attribute name="submissionId" type="string" />
+		<attribute name="actualArrivalEpochMillis" type="long" />
+		<!-- Snapshot supplied by the primary device for the target control. -->
+		<attribute name="primaryAppliedTaMillis" type="long" />
+		<attribute name="clientPoints" type="long" />
+		<attribute name="uploadedAt" type="datetime" />
+
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one" api-reference="none" />
+		<related name="route" entity="route" relationship="many_to_one" api-reference="none" />
+		<related name="checkpoint" entity="checkpoint" relationship="many_to_one" api-reference="none" />
+
+		<finder unique="true"><finder-attribute name="rallyEntry" /><finder-attribute name="checkpoint" /></finder>
+		<finder unique="true"><finder-attribute name="rallyEntry" /><finder-attribute name="submissionId" /></finder>
+	</entity>
+
+	<!-- Route-wide ruling for a timed control. A dropped control is excluded for
+		every team and remains visible as dropped on scoreboards. -->
+	<entity name="routeCheckpointDisposition" db-name="route_checkpoint_disposition"
+		multitenant="true">
+		<attribute name="disposition" type="enum" enum-values="ACTIVE,DROPPED" />
+		<attribute name="reason" type="string" />
+		<attribute name="changedAt" type="datetime" />
+		<attribute name="changedByUserId" type="long" />
+
+		<related name="route" entity="route" relationship="many_to_one" api-reference="none" />
+		<related name="checkpoint" entity="checkpoint" relationship="many_to_one" api-reference="none" />
+		<finder unique="true"><finder-attribute name="route" /><finder-attribute name="checkpoint" /></finder>
 	</entity>
 
 	<!-- A client-originated Time Allowance event. Server scoring applies these
@@ -274,6 +329,18 @@
 			<finder-attribute name="rallyEntry" />
 			<finder-attribute name="checkpoint" />
 		</finder>
+	</entity>
+
+	<!-- Mutable primary-device TA snapshot for the next timed control. This is
+		separate from the immutable allowance retained with a submitted result. -->
+	<entity name="competitorTimeAllowanceSnapshot" db-name="competitor_time_allowance_snapshot"
+		multitenant="true">
+		<attribute name="amountMillis" type="long" />
+		<attribute name="recordedAt" type="datetime" />
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one" api-reference="none" />
+		<related name="route" entity="route" relationship="many_to_one" api-reference="none" />
+		<related name="checkpoint" entity="checkpoint" relationship="many_to_one" api-reference="none" />
+		<finder unique="true"><finder-attribute name="rallyEntry" /><finder-attribute name="checkpoint" /></finder>
 	</entity>
 
 	<!-- Immutable diagnostic evidence for a competitor's completed checkpoint intercept. -->

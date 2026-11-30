@@ -19,16 +19,19 @@ public class CompetitionRegistrationService {
   private final RallyEntryPersistence rallyEntryPersistence;
   private final RoutePersistence routePersistence;
   private final CompetitorCheckpointResultPersistence results;
+  private final CompetitionDeviceCredentialAuthority credentialAuthority;
 
   public CompetitionRegistrationService(
       CompetitionAuthenticationService authenticationService,
       RallyEntryPersistence rallyEntryPersistence,
       RoutePersistence routePersistence,
-      CompetitorCheckpointResultPersistence results) {
+      CompetitorCheckpointResultPersistence results,
+      CompetitionDeviceCredentialAuthority credentialAuthority) {
     this.authenticationService = authenticationService;
     this.rallyEntryPersistence = rallyEntryPersistence;
     this.routePersistence = routePersistence;
     this.results = results;
+    this.credentialAuthority = credentialAuthority;
   }
 
   @Transactional
@@ -73,7 +76,8 @@ public class CompetitionRegistrationService {
       throw new CompetitionRegistrationException(
           "That car number or device is already registered for this route.");
     }
-    return response(entry, "PRIMARY");
+    return response(entry, "PRIMARY", credentialAuthority.issue(
+        entry, com.rallyapp.rallymaster.model.CompetitionDeviceCredentialDeviceRole.PRIMARY));
   }
 
   @Transactional
@@ -86,15 +90,21 @@ public class CompetitionRegistrationService {
       throw new CompetitionRegistrationException(
           "This team already has submitted checkpoint results and cannot be re-registered.");
     }
+    credentialAuthority.revokeForEntry(entry);
     rallyEntryPersistence.delete(entry);
   }
 
   public static CompetitionRegistrationResponse response(RallyEntryEntity entry, String deviceRole) {
+    return response(entry, deviceRole, null);
+  }
+
+  public static CompetitionRegistrationResponse response(
+      RallyEntryEntity entry, String deviceRole, String deviceCredential) {
     return new CompetitionRegistrationResponse(
         entry.getId(), entry.getRally().getId(), entry.getRoute().getId(), entry.getCarNumber(),
         deviceRole, entry.getDriverFirstName(), entry.getDriverLastName(),
         entry.getNavigatorFirstName(), entry.getNavigatorLastName(),
-        entry.getRoute().getCarZeroStartEpochMillis());
+        entry.getRoute().getCarZeroStartEpochMillis(), deviceCredential);
   }
 
   private static void validate(CompetitionRegistrationRequest request) {

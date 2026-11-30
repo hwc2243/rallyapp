@@ -18,16 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompetitionBackupPairingService {
   private static final Duration PAIRING_LIFETIME = Duration.ofMinutes(10);
   private final RallyEntryPersistence entries;
+  private final CompetitionDeviceCredentialAuthority credentialAuthority;
   private final SecureRandom random = new SecureRandom();
   private final ConcurrentHashMap<String, PendingPairing> pending = new ConcurrentHashMap<>();
 
-  public CompetitionBackupPairingService(RallyEntryPersistence entries) {
+  public CompetitionBackupPairingService(RallyEntryPersistence entries,
+      CompetitionDeviceCredentialAuthority credentialAuthority) {
     this.entries = entries;
+    this.credentialAuthority = credentialAuthority;
   }
 
   @Transactional(readOnly = true)
-  public CompetitionBackupPairingResponse create(Long entryId, String primaryDeviceId) {
-    RallyEntryEntity entry = primaryEntry(entryId, primaryDeviceId);
+  public CompetitionBackupPairingResponse create(Long entryId, String authorization) {
+    RallyEntryEntity entry = primaryEntry(entryId, authorization);
     if (entry.getBackupDeviceId() != null && !entry.getBackupDeviceId().isBlank()) {
       throw new CompetitionRegistrationException("A backup device is already paired to this team.");
     }
@@ -61,7 +64,8 @@ public class CompetitionBackupPairingService {
     }
     entry.setBackupDeviceId(request.deviceId().trim());
     entries.save(entry);
-    return response(entry, null, null);
+    return response(entry, null, null, credentialAuthority.issue(entry,
+        com.rallyapp.rallymaster.model.CompetitionDeviceCredentialDeviceRole.BACKUP));
   }
 
   /**
@@ -70,24 +74,32 @@ public class CompetitionBackupPairingService {
    * this succeeds. Pairing codes issued before the replacement are revoked.
    */
   @Transactional
-  public void remove(Long entryId, String primaryDeviceId) {
-    RallyEntryEntity entry = primaryEntry(entryId, primaryDeviceId);
+  public void remove(Long entryId, String authorization) {
+    RallyEntryEntity entry = primaryEntry(entryId, authorization);
     entry.setBackupDeviceId(null);
+    credentialAuthority.revoke(entry,
+        com.rallyapp.rallymaster.model.CompetitionDeviceCredentialDeviceRole.BACKUP);
     entries.save(entry);
     pending.entrySet().removeIf(candidate -> candidate.getValue().entryId().equals(entry.getId()));
   }
 
-  private RallyEntryEntity primaryEntry(Long entryId, String deviceId) {
-    if (entryId == null || blank(deviceId)) throw new CompetitionAuthenticationException();
+  private RallyEntryEntity primaryEntry(Long entryId, String authorization) {
+    if (entryId == null) throw new CompetitionAuthenticationException();
     RallyEntryEntity entry = entries.findById(entryId).orElseThrow(CompetitionAuthenticationException::new);
     if (entry.getRoute() == null || entry.getRoute().getStatus() != RouteStatus.ACTIVE
-        || !deviceId.equals(entry.getPrimaryDeviceId())) {
+        || !entry.getId().equals(credentialAuthority.authorize(
+            authorization, entry.getRoute().getId(), true).getId())) {
       throw new CompetitionAuthenticationException();
     }
     return entry;
   }
 
   private CompetitionBackupPairingResponse response(RallyEntryEntity entry, String code, Instant expiresAt) {
+    return response(entry, code, expiresAt, null);
+  }
+
+  private CompetitionBackupPairingResponse response(
+      RallyEntryEntity entry, String code, Instant expiresAt, String deviceCredential) {
     return new CompetitionBackupPairingResponse(
         entry.getId(), entry.getRally().getId(), entry.getRally().getName(),
         entry.getRally().getDate() == null ? null : entry.getRally().getDate().toString(),
@@ -95,7 +107,7 @@ public class CompetitionBackupPairingService {
         entry.getDriverFirstName(), entry.getDriverLastName(), entry.getNavigatorFirstName(),
         entry.getNavigatorLastName(), entry.getRoute().getCarZeroStartEpochMillis(),
         code,
-        expiresAt == null ? null : expiresAt.toEpochMilli());
+        expiresAt == null ? null : expiresAt.toEpochMilli(), deviceCredential);
   }
 
   private String newCode() {

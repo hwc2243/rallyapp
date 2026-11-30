@@ -78,7 +78,7 @@ void main() {
     () async {
       final client = MockClient((request) async {
         expect(request.url.path, '/api/compete/routes/12/package');
-        expect(request.headers['x-competition-device-id'], 'device-1');
+        expect(request.headers['authorization'], 'Bearer credential-1');
         return http.Response(
           '{"routeId":12,"rallyId":7,"timingPlanVersion":3,'
           '"checkpointAcquisitionRadiusMeters":175.0,"checkpoints":['
@@ -93,7 +93,7 @@ void main() {
 
       final routePackage = await api.downloadRoutePackage(
         routeId: 12,
-        deviceId: 'device-1',
+        credential: 'credential-1',
       );
 
       expect(routePackage.acquisitionRadiusMeters, 175.0);
@@ -157,7 +157,7 @@ void main() {
       if (request.url.path == '/api/compete/registrations/55/backup-pairing') {
         createCalled = true;
         expect(request.method, 'POST');
-        expect(request.headers['x-competition-device-id'], 'primary-device');
+        expect(request.headers['authorization'], 'Bearer primary-credential');
         return http.Response(
           '{"entryId":55,"rallyId":7,"rallyName":"Fall Rally",'
           '"rallyDate":"2026-11-06","routeId":12,"routeName":"Main Route",'
@@ -184,7 +184,7 @@ void main() {
 
     final created = await api.createBackupPairing(
       entryId: 55,
-      deviceId: 'primary-device',
+      credential: 'primary-credential',
     );
     final redeemed = await api.redeemBackupPairing(
       pairingCode: created.pairingCode!,

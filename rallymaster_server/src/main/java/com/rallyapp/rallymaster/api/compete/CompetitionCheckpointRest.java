@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/compete/routes")
 public class CompetitionCheckpointRest {
-  private static final String DEVICE_ID_HEADER = "X-Competition-Device-Id";
+  private static final String AUTHORIZATION_HEADER = "Authorization";
   private final CompetitionCheckpointDownloadService competitionCheckpointDownloadService;
 
   public CompetitionCheckpointRest(
@@ -24,9 +24,9 @@ public class CompetitionCheckpointRest {
   @GetMapping("/{routeId}/checkpoints")
   public ResponseEntity<List<CompetitionCheckpointResponse>> download(
       @PathVariable Long routeId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+      @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String authorization) {
     try {
-      return ResponseEntity.ok(competitionCheckpointDownloadService.download(routeId, deviceId));
+      return ResponseEntity.ok(competitionCheckpointDownloadService.download(routeId, authorization));
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(401).build();
     }
@@ -35,9 +35,9 @@ public class CompetitionCheckpointRest {
   @GetMapping("/{routeId}/package")
   public ResponseEntity<CompetitionRoutePackageResponse> downloadPackage(
       @PathVariable Long routeId,
-      @RequestHeader(name = DEVICE_ID_HEADER, required = false) String deviceId) {
+      @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String authorization) {
     try {
-      return ResponseEntity.ok(competitionCheckpointDownloadService.downloadPackage(routeId, deviceId));
+      return ResponseEntity.ok(competitionCheckpointDownloadService.downloadPackage(routeId, authorization));
     } catch (CompetitionAuthenticationException ex) {
       return ResponseEntity.status(401).build();
     }

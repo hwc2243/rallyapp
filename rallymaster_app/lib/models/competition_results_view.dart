@@ -68,6 +68,7 @@ class CompetitionResultCompetitor {
 
 class CompetitionCheckpointResult {
   const CompetitionCheckpointResult({
+    required this.checkpointId,
     required this.checkpointNumber,
     required this.checkpointType,
     required this.actualArrivalEpochMillis,
@@ -83,6 +84,7 @@ class CompetitionCheckpointResult {
 
   factory CompetitionCheckpointResult.fromJson(Map<String, dynamic> json) =>
       CompetitionCheckpointResult(
+        checkpointId: (json['checkpointId'] as num?)?.toInt(),
         checkpointNumber: (json['checkpointNumber'] as num?)?.toInt(),
         checkpointType: json['checkpointType'] as String?,
         actualArrivalEpochMillis:
@@ -98,6 +100,7 @@ class CompetitionCheckpointResult {
         resolutionReason: json['resolutionReason'] as String?,
       );
 
+  final int? checkpointId;
   final int? checkpointNumber;
   final String? checkpointType;
   final int? actualArrivalEpochMillis;

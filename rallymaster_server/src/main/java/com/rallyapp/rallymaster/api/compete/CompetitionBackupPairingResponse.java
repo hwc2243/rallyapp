@@ -15,5 +15,6 @@ public record CompetitionBackupPairingResponse(
     String navigatorLastName,
     Long rallyStartEpochMillis,
     String pairingCode,
-    Long expiresAtEpochMillis) {
+    Long expiresAtEpochMillis,
+    String deviceCredential) {
 }

@@ -141,6 +141,16 @@ class RouteProvider extends BaseRouteProvider {
         );
       });
 
+  Future<Map<String, dynamic>> getCompetitionScoreboard(int routeId) =>
+      execute(() async {
+        final response = await httpClient.get(
+          '$resourcePath/$routeId/scoreboard',
+          headers: requestHeaders,
+        );
+        httpClient.ensureSuccess(response);
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      });
+
   Future<void> resolveCompetitionResult(
     int routeId,
     int resultId, {
@@ -175,6 +185,19 @@ class RouteProvider extends BaseRouteProvider {
     final response = await httpClient.post(
       '$resourcePath/$routeId/results/finalize',
       headers: requestHeaders,
+    );
+    httpClient.ensureSuccess(response);
+  });
+
+  Future<void> dropCompetitionCheckpoint(
+    int routeId,
+    int checkpointId,
+    String reason,
+  ) => execute(() async {
+    final response = await httpClient.post(
+      '$resourcePath/$routeId/checkpoints/$checkpointId/drop',
+      headers: requestHeaders,
+      body: {'reason': reason},
     );
     httpClient.ensureSuccess(response);
   });

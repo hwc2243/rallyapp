@@ -11,6 +11,7 @@ import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 import 'competitors_screen.dart';
 import 'competition_results_screen.dart';
+import 'competition_scoreboard_screen.dart';
 import 'plan_screen.dart';
 import 'route_view_screen.dart';
 
@@ -91,6 +92,16 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
   Future<void> _openResults() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       builder: (_) => CompetitionResultsScreen(
+        session: widget.session,
+        route: _route,
+        accessToken: widget.accessToken,
+      ),
+    ),
+  );
+
+  Future<void> _openScoreboard() => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => CompetitionScoreboardScreen(
         session: widget.session,
         route: _route,
         accessToken: widget.accessToken,
@@ -309,12 +320,22 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: _publishing || _calculatingTimingPlan
+                onPressed: _publishing || _calculatingTimingPlan || isActive
                     ? null
                     : _openPlan,
                 icon: const Icon(Icons.edit_road),
                 label: const Text('Plan'),
               ),
+              if (hasRouteItems) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _publishing || isActive
+                      ? null
+                      : () => _showNotImplemented('Test Drive'),
+                  icon: const Icon(Icons.drive_eta),
+                  label: const Text('Test Drive'),
+                ),
+              ],
               if (hasRouteItems && canCalculateTimingPlan) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
@@ -348,6 +369,12 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
               if (isActive) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  onPressed: _publishing ? null : _openScoreboard,
+                  icon: const Icon(Icons.grid_view_outlined),
+                  label: const Text('Live scoreboard'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
                   onPressed: _publishing ? null : _openResults,
                   icon: const Icon(Icons.emoji_events_outlined),
                   label: const Text('Current results'),
@@ -360,14 +387,6 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
                 ),
               ],
               if (hasRouteItems) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _publishing
-                      ? null
-                      : () => _showNotImplemented('Drive'),
-                  icon: const Icon(Icons.drive_eta),
-                  label: const Text('Drive'),
-                ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _publishing || isActive ? null : _publishRoute,
