@@ -33,14 +33,14 @@
         <span><i class="bi bi-table me-3 text-primary"></i><strong>View timing plan</strong><small class="d-block ms-4 text-body-secondary" th:text="${hasTimingPlan} ? 'Review calculated car-zero arrival times' : 'No timing plan has been calculated yet'">Review timing plan</small></span><i class="bi bi-chevron-right"></i>
       </a>
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
-         th:if="${route.status.name() == 'ACTIVE'}"
-         th:href="@{/rally/{rallyId}/routes/{routeId}/results(rallyId=${rally.id},routeId=${route.id})}">
-        <span><i class="bi bi-trophy me-3 text-primary"></i><strong>Review results</strong><small class="d-block ms-4 text-body-secondary">Review live scores and resolve scoring issues</small></span><i class="bi bi-chevron-right"></i>
-      </a>
-      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
          th:if="${route.status.name() == 'ACTIVE' or route.status.name() == 'COMPLETED'}"
          th:href="@{/rally/{rallyId}/routes/{routeId}/scoreboard(rallyId=${rally.id},routeId=${route.id})}">
         <span><i class="bi bi-grid-3x3-gap me-3 text-primary"></i><strong>Live scoreboard</strong><small class="d-block ms-4 text-body-secondary">View points by car and timed control</small></span><i class="bi bi-chevron-right"></i>
+      </a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
+         th:if="${route.status.name() == 'ACTIVE'}"
+         th:href="@{/rally/{rallyId}/routes/{routeId}/results(rallyId=${rally.id},routeId=${route.id})}">
+        <span><i class="bi bi-trophy me-3 text-primary"></i><strong>Review results</strong><small class="d-block ms-4 text-body-secondary">Review live scores and resolve scoring issues</small></span><i class="bi bi-chevron-right"></i>
       </a>
       <form class="list-group-item py-3" method="post" th:if="${route.status.name() == 'PLAN'}"
             th:action="@{/rally/{rallyId}/routes/{routeId}/publish(rallyId=${rally.id},routeId=${route.id})}">
