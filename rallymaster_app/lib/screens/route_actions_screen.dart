@@ -377,7 +377,7 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
                 OutlinedButton.icon(
                   onPressed: _publishing ? null : _openResults,
                   icon: const Icon(Icons.emoji_events_outlined),
-                  label: const Text('Current results'),
+                  label: const Text('Review results'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(

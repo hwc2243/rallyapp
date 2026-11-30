@@ -43,6 +43,14 @@ public class CompetitionScoreboardService {
     }
     return build(routeId, SessionContext.getCurrentOrganization().getId());
   }
+  @Transactional(readOnly = true)
+  public CompetitionScoreboardResponse organizerReviewView(Long routeId) {
+    if (SessionContext.getCurrentOrganization() == null
+        || SessionContext.getCurrentOrganization().getId() == null) {
+      throw new AccessDeniedException("An organization context is required.");
+    }
+    return build(routeId, SessionContext.getCurrentOrganization().getId(), true);
+  }
 
   @Transactional(readOnly = true)
   public CompetitionScoreboardResponse competitorView(Long routeId, String authorization) {
@@ -50,12 +58,14 @@ public class CompetitionScoreboardService {
     return build(routeId, entry.getOrganizationId());
   }
 
-  private CompetitionScoreboardResponse build(Long routeId, Long organizationId) {
+  private CompetitionScoreboardResponse build(Long routeId, Long organizationId) { return build(routeId, organizationId, false); }
+
+  private CompetitionScoreboardResponse build(Long routeId, Long organizationId, boolean includeAll) {
     RouteEntity route = routes.findById(routeId)
         .orElseThrow(() -> new AccessDeniedException("Route unavailable."));
     if (!organizationId.equals(route.getOrganizationId())) throw new AccessDeniedException("Route unavailable.");
     List<CheckpointEntity> controls = checkpoints.findAllForRoute(routeId).stream()
-        .filter(value -> value.getCheckpointType() == CheckpointCheckpointType.TIMED_CONTROL)
+        .filter(value -> includeAll || value.getCheckpointType() == CheckpointCheckpointType.TIMED_CONTROL)
         .sorted(Comparator.comparing(CheckpointEntity::getCheckpointNumber,
             Comparator.nullsLast(Comparator.naturalOrder())))
         .toList();
@@ -69,7 +79,7 @@ public class CompetitionScoreboardService {
         .findByOrganizationIdAndRoute_Id(organizationId, routeId).stream()
         .sorted(Comparator.comparing(RallyEntryEntity::getCarNumber,
             Comparator.nullsLast(Comparator.naturalOrder())))
-        .map(entry -> row(entry, controls, byEntry.getOrDefault(entry.getId(), Map.of())))
+        .map(entry -> row(entry, controls, byEntry.getOrDefault(entry.getId(), Map.of()), includeAll))
         .toList();
     return new CompetitionScoreboardResponse(routeId, route.getStatus() == RouteStatus.COMPLETED,
         controls.stream().map(value -> new CompetitionScoreboardResponse.CheckpointColumn(
@@ -77,8 +87,9 @@ public class CompetitionScoreboardService {
   }
 
   private static CompetitionScoreboardResponse.CompetitorRow row(RallyEntryEntity entry,
-      List<CheckpointEntity> controls, Map<Long, CompetitorCheckpointResultEntity> results) {
+      List<CheckpointEntity> controls, Map<Long, CompetitorCheckpointResultEntity> results, boolean includeAll) {
     List<Long> points = controls.stream().map(control -> {
+      if (includeAll && control.getCheckpointType() != CheckpointCheckpointType.TIMED_CONTROL) return null;
       CompetitorCheckpointResultEntity result = results.get(control.getId());
       if (result == null) return null;
       return result.getResolution() != null && result.getResolution().getFinalPoints() != null

@@ -35,7 +35,7 @@
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
          th:if="${route.status.name() == 'ACTIVE'}"
          th:href="@{/rally/{rallyId}/routes/{routeId}/results(rallyId=${rally.id},routeId=${route.id})}">
-        <span><i class="bi bi-trophy me-3 text-primary"></i><strong>Current results</strong><small class="d-block ms-4 text-body-secondary">View live server-authoritative scores</small></span><i class="bi bi-chevron-right"></i>
+        <span><i class="bi bi-trophy me-3 text-primary"></i><strong>Review results</strong><small class="d-block ms-4 text-body-secondary">Review live scores and resolve scoring issues</small></span><i class="bi bi-chevron-right"></i>
       </a>
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
          th:if="${route.status.name() == 'ACTIVE' or route.status.name() == 'COMPLETED'}"

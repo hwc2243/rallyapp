@@ -421,6 +421,7 @@ public class RouteController {
     model.put("rally", rally(rallyId));
     model.put("route", route(rallyId, routeId));
     model.put("results", competitionResultsViewService.viewForRoute(routeId));
+    model.put("scoreboard", competitionScoreboardService.organizerReviewView(routeId));
     return "route/results";
   }
 

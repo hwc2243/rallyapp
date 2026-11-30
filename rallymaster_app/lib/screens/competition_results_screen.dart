@@ -30,6 +30,9 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
   CompetitionResultsView? _results;
   String? _error;
   var _loading = true;
+  int _selectedCarIndex = 0;
+  int? _selectedCheckpointId;
+  final _checkpointKeys = <int, GlobalKey>{};
 
   @override
   void initState() {
@@ -65,7 +68,13 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
     try {
       final results = await provider.getCompetitionResults(routeId);
       if (mounted) {
-        setState(() => _results = results);
+        setState(() {
+          _results = results;
+          _selectedCarIndex = _selectedCarIndex.clamp(
+            0,
+            results.competitors.isEmpty ? 0 : results.competitors.length - 1,
+          );
+        });
       }
     } catch (error) {
       if (mounted) {
@@ -326,7 +335,7 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Current results'),
+      title: const Text('Review results'),
       actions: [
         IconButton(
           onPressed:
@@ -372,24 +381,166 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
         ),
       );
     }
-    final competitors = _results!.competitors;
+    final competitors = [..._results!.competitors]
+      ..sort(
+        (left, right) =>
+            (left.carNumber ?? 1 << 30).compareTo(right.carNumber ?? 1 << 30),
+      );
     if (competitors.isEmpty) {
       return const Center(
         child: Text('No competitors have registered for this route.'),
       );
     }
+    final selected =
+        competitors[_selectedCarIndex.clamp(0, competitors.length - 1)];
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: competitors.length,
-        itemBuilder: (context, index) => _competitorCard(competitors[index]),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final vertical = constraints.maxHeight > constraints.maxWidth;
+          final scoreboard = _scoreboard(competitors);
+          final detail = _detail(selected, competitors.length);
+          return vertical
+              ? Column(
+                  children: [
+                    Expanded(child: scoreboard),
+                    const Divider(height: 1),
+                    Expanded(child: detail),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: scoreboard),
+                    const VerticalDivider(width: 1),
+                    Expanded(flex: 2, child: detail),
+                  ],
+                );
+        },
       ),
     );
   }
 
-  Widget _competitorCard(CompetitionResultCompetitor competitor) => Card(
+  Widget _scoreboard(List<CompetitionResultCompetitor> competitors) {
+    final checkpoints = <int>{};
+    for (final car in competitors) {
+      for (final result in car.checkpointResults) {
+        if (result.checkpointNumber != null)
+          checkpoints.add(result.checkpointNumber!);
+      }
+    }
+    final ordered = checkpoints.toList()..sort();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: [
+            const DataColumn(label: Text('CAR')),
+            ...ordered.map((value) => DataColumn(label: Text('CP $value'))),
+          ],
+          rows: List.generate(competitors.length, (index) {
+            final car = competitors[index];
+            final byCheckpoint = {
+              for (final result in car.checkpointResults)
+                result.checkpointNumber: result,
+            };
+            return DataRow(
+              selected: index == _selectedCarIndex,
+              cells: [
+                DataCell(
+                  Text('Car ${car.carNumber ?? '—'}'),
+                  onTap: () => setState(() => _selectedCarIndex = index),
+                ),
+                ...ordered.map((number) {
+                  final result = byCheckpoint[number];
+                  final matched = result?.status == 'MATCHED';
+                  return DataCell(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      color: matched
+                          ? Colors.green.withValues(alpha: .22)
+                          : Colors.amber.withValues(alpha: .28),
+                      child: Text(
+                        result == null ||
+                                result.checkpointType != 'TIMED_CONTROL'
+                            ? '—'
+                            : '${result.finalPoints ?? result.serverPoints ?? '—'}',
+                      ),
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _selectedCarIndex = index;
+                        _selectedCheckpointId = result?.checkpointId;
+                      });
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        final context = result?.checkpointId == null
+                            ? null
+                            : _checkpointKeys[result!.checkpointId]
+                                  ?.currentContext;
+                        if (context != null)
+                          Scrollable.ensureVisible(
+                            context,
+                            duration: const Duration(milliseconds: 250),
+                            alignment: .3,
+                          );
+                      });
+                    },
+                  );
+                }),
+              ],
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _detail(CompetitionResultCompetitor competitor, int count) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: _selectedCarIndex > 0
+                  ? () => setState(() => _selectedCarIndex--)
+                  : null,
+              icon: const Icon(Icons.arrow_back),
+            ),
+            Expanded(
+              child: Text(
+                'Car ${competitor.carNumber ?? '—'} · ${competitor.driverName} / ${competitor.navigatorName}',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            IconButton(
+              onPressed: _selectedCarIndex < count - 1
+                  ? () => setState(() => _selectedCarIndex++)
+                  : null,
+              icon: const Icon(Icons.arrow_forward),
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [_competitorCard(competitor, expanded: true)],
+        ),
+      ),
+    ],
+  );
+
+  Widget _competitorCard(
+    CompetitionResultCompetitor competitor, {
+    bool expanded = false,
+  }) => Card(
     child: ExpansionTile(
+      initiallyExpanded: expanded,
       title: Text(
         'Car ${competitor.carNumber ?? '—'} · ${competitor.driverName} / ${competitor.navigatorName}',
       ),
@@ -410,18 +561,25 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
               columns: const [
                 DataColumn(label: Text('Checkpoint')),
                 DataColumn(label: Text('Type')),
-                DataColumn(label: Text('Expected')),
-                DataColumn(label: Text('Actual')),
                 DataColumn(label: Text('Score')),
                 DataColumn(label: Text('Status')),
+                DataColumn(label: Text('Expected')),
+                DataColumn(label: Text('Actual')),
+                DataColumn(label: Text('Actions')),
               ],
               rows: competitor.checkpointResults
                   .map(
                     (result) => DataRow(
                       cells: [
                         DataCell(
-                          Text(
-                            'CP ${result.checkpointNumber?.toString() ?? '—'}',
+                          Container(
+                            key: result.checkpointId == null
+                                ? null
+                                : (_checkpointKeys[result.checkpointId!] ??=
+                                      GlobalKey()),
+                            child: Text(
+                              'CP ${result.checkpointNumber?.toString() ?? '—'}',
+                            ),
                           ),
                         ),
                         DataCell(
@@ -430,20 +588,26 @@ class _CompetitionResultsScreenState extends State<CompetitionResultsScreen> {
                           ),
                         ),
                         DataCell(
+                          Text(
+                            result.checkpointType == 'TIMED_CONTROL'
+                                ? (result.serverPoints?.toString() ?? '—')
+                                : '—',
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            (result.resolutionDecision ?? result.status ?? '—')
+                                .replaceAll('_', ' '),
+                          ),
+                        ),
+                        DataCell(
                           Text(_time(result.expectedArrivalEpochMillis)),
                         ),
                         DataCell(Text(_time(result.actualArrivalEpochMillis))),
-                        DataCell(Text(result.serverPoints?.toString() ?? '—')),
                         DataCell(
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                (result.resolutionDecision ??
-                                        result.status ??
-                                        '—')
-                                    .replaceAll('_', ' '),
-                              ),
                               if (result.resultId != null)
                                 PopupMenuButton<String>(
                                   onSelected: (value) =>
