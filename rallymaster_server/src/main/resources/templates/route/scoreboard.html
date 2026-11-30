@@ -1,1 +1,25 @@
-<!doctype html><html lang="en" xmlns:th="https://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scoreboard · RallyMaster</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link th:href="@{/css/rallymaster-theme.css}" rel="stylesheet"></head><body class="bg-body-tertiary"><div th:replace="~{fragments/layout :: navbar}"></div><main class="container py-4"><a th:href="@{/rally/{rallyId}/routes/{routeId}(rallyId=${rally.id},routeId=${route.id})}">← Route actions</a><h1 class="h2">Live scoreboard</h1><div class="alert" th:classappend="${scoreboard.finalResults}?' alert-success':' alert-warning'" th:text="${scoreboard.finalResults}?'Final results':'Preliminary results — subject to RallyMaster review.'">Preliminary</div><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Car</th><th th:each="control:${scoreboard.checkpoints}" th:text="${'CP '+control.checkpointNumber}">CP 1</th><th>Total</th></tr></thead><tbody><tr th:each="competitor:${scoreboard.competitors}"><td th:text="${competitor.carNumber}">1</td><td th:each="point:${competitor.points}" th:text="${point == null ? '-' : point}">-</td><td th:text="${competitor.totalPoints}">0</td></tr></tbody></table></div></main><script>setTimeout(()=>location.reload(),10000)</script></body></html>
+<!doctype html>
+<html lang="en" xmlns:th="https://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scoreboard · RallyMaster</title>
+  <th:block th:replace="~{fragments/layout :: common-head}"></th:block>
+</head>
+<body class="bg-body-tertiary">
+  <div th:replace="~{fragments/layout :: navbar}"></div>
+  <main class="container py-4">
+    <a th:href="@{/rally/{rallyId}/routes/{routeId}(rallyId=${rally.id},routeId=${route.id})}">← Route actions</a>
+    <h1 class="h2">Live scoreboard</h1>
+    <div class="alert" th:classappend="${scoreboard.finalResults} ? ' alert-success' : ' alert-warning'"
+        th:text="${scoreboard.finalResults} ? 'Final results' : 'Preliminary results — subject to RallyMaster review.'">Preliminary</div>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>Car</th><th th:each="control : ${scoreboard.checkpoints}" th:text="${'CP ' + control.checkpointNumber}">CP 1</th><th>Total</th></tr></thead>
+        <tbody><tr th:each="competitor : ${scoreboard.competitors}"><td th:text="${competitor.carNumber}">1</td><td th:each="point : ${competitor.points}" th:text="${point == null ? '-' : point}">-</td><td th:text="${competitor.totalPoints}">0</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+  <script>setTimeout(() => location.reload(), 10000)</script>
+</body>
+</html>
