@@ -12,6 +12,7 @@ import '../providers/tenant_discriminator_provider.dart';
 import 'competitors_screen.dart';
 import 'competition_results_screen.dart';
 import 'competition_scoreboard_screen.dart';
+import 'live_view_screen.dart';
 import 'plan_screen.dart';
 import 'route_view_screen.dart';
 
@@ -108,6 +109,7 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
       ),
     ),
   );
+  Future<void> _openLiveView() => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => LiveViewScreen(session: widget.session, route: _route, routeItems: widget.routeItems, accessToken: widget.accessToken)));
 
   Future<void> _openView() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
@@ -367,6 +369,8 @@ class _RouteActionsScreenState extends State<RouteActionsScreen> {
                 ),
               ],
               if (isActive) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(onPressed: _openLiveView, icon: const Icon(Icons.location_searching), label: const Text('Live view')),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _publishing ? null : _openScoreboard,

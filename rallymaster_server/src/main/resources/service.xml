@@ -386,6 +386,28 @@
 			relationship="many_to_one" api-reference="none" />
 	</entity>
 
+	<!-- The latest primary-device location used by RallyMaster Live view. -->
+	<entity name="competitorLiveLocation" db-name="competitor_live_location"
+		multitenant="true">
+		<attribute name="recordedAt" type="datetime" />
+		<attribute name="latitude" type="double" />
+		<attribute name="longitude" type="double" />
+		<attribute name="heading" type="double" />
+		<attribute name="speed" type="double" />
+		<attribute name="accuracy" type="double" />
+
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one"
+			api-reference="none" />
+		<related name="route" entity="route" relationship="many_to_one"
+			api-reference="none" />
+
+		<!-- One updatable latest location per team and route. -->
+		<finder unique="true">
+			<finder-attribute name="rallyEntry" />
+			<finder-attribute name="route" />
+		</finder>
+	</entity>
+
 	<entity name="routeItem" db-name="route_item" abstract="true" multitenant="true">
 		<!-- Useful as a discriminator for clients and API payloads. -->
 		<attribute name="itemType" type="enum" enum-values="NRI,CHECKPOINT" />

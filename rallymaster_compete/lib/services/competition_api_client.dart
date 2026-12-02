@@ -312,6 +312,28 @@ class CompetitionApiClient {
     );
   }
 
+  Future<void> reportLiveLocation({
+    required int routeId,
+    required String credential,
+    required DateTime recordedAt,
+    required double latitude,
+    required double longitude,
+    required double heading,
+    required double speed,
+    required double accuracy,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/live-location'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $credential'},
+      body: jsonEncode({
+        'recordedAtEpochMillis': recordedAt.millisecondsSinceEpoch,
+        'latitude': latitude, 'longitude': longitude, 'heading': heading,
+        'speed': speed, 'accuracy': accuracy,
+      }),
+    );
+    if (response.statusCode != 204) throw CompetitionApiException(response.statusCode, response.body);
+  }
+
   Future<CompetitionTelemetryUploadResult> uploadTelemetry({
     required int routeId,
     required String credential,

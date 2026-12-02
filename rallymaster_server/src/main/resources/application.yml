@@ -4,6 +4,9 @@ spring:
   thymeleaf:
     cache: false
 
+upgrade:
+  package-to-scan: com.rallyapp.rallymaster.upgrade
+
 management:
   endpoints:
     web:

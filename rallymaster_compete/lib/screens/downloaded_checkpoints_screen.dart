@@ -76,6 +76,7 @@ class _DownloadedCheckpointsScreenState
   late final String _runId;
   Timer? _rallyClockTimer;
   Timer? _submissionRetryTimer;
+  DateTime? _lastLiveLocationReport;
   final _completedCheckpointController = ScrollController();
   List<CompetitionCheckpoint>? _checkpoints;
   CompetitionRoutePackage? _routePackage;
@@ -331,6 +332,25 @@ class _DownloadedCheckpointsScreenState
   void _onGpsPosition(Position position) {
     if (!mounted) return;
     setState(() => _gpsAccuracyMeters = position.accuracy);
+    _reportLiveLocation(position);
+  }
+
+  Future<void> _reportLiveLocation(Position position) async {
+    if (widget.deviceRole != 'PRIMARY' || widget.route.id <= 0) return;
+    final now = DateTime.now();
+    if (_lastLiveLocationReport != null && now.difference(_lastLiveLocationReport!).inSeconds < 10) return;
+    _lastLiveLocationReport = now;
+    final credential = await CompetitionDeviceCredentialStore.read();
+    if (credential == null) return;
+    try {
+      await _apiClient.reportLiveLocation(
+        routeId: widget.route.id, credential: credential, recordedAt: position.timestamp,
+        latitude: position.latitude, longitude: position.longitude, heading: position.heading,
+        speed: position.speed, accuracy: position.accuracy,
+      );
+    } catch (_) {
+      // Live view is best effort; it must never interrupt checkpoint scoring.
+    }
   }
 
   void _onDetectionStatus(String status) {
