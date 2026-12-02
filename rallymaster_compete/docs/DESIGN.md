@@ -1,161 +1,230 @@
-# RallyMaster Compete Design
+# RallyMaster Compete — Technical Design
 
-## System boundary
+## Scope and boundaries
 
-`rallymaster_compete` is a Flutter client backed by a new, competitor-facing
-`/api/compete` API in `rallymaster_server`. The client owns local detection,
-provisional scoring, and offline retry. The server owns event configuration,
-registration validation, official results, and manual overrides.
+`rallymaster_compete` is a Flutter application that communicates with the
+competitor-facing `/api/compete` API in `rallymaster_server`. It owns
+device-local location processing, checkpoint detection, provisional scoring,
+durable state, and retry. RallyMaster Server owns route publication,
+credentials, package generation, server recalculation, review decisions, and
+final results.
 
-## Proposed server data model
+The app runs on iOS 15.0+ and Android. It supports an Android external GPS
+when Android exposes it as the device/mock location source.
 
-These are proposed additions; this document does not implement them.
+## Runtime architecture
 
-| Model | Responsibility |
+```text
+Flutter screens
+  ├─ registration / route confirmation
+  ├─ scoring screen and diagnostic screen
+  ├─ backup pairing and live scoreboard
+  └─ calibration and about dialogs
+
+CompetitionSession (durable route context)
+  ├─ CompetitionRoutePackage (immutable run input)
+  ├─ CheckpointCrossingStore (evidence and crossing state)
+  ├─ TimeAllowanceStore (current segment TA)
+  ├─ ResultSubmissionQueue (primary durable outbox)
+  └─ CompetitionDeviceCredentialStore (secure scoped credential)
+
+Location pipeline
+  ├─ Geolocator GPS samples
+  ├─ rally_lib PrecisionDrive / GPS-only fallback
+  ├─ CheckpointDetectionService
+  └─ CheckpointScoringService
+
+CompetitionApiClient
+  └─ /api/compete endpoints
+```
+
+The source entrypoint is `lib/main.dart`. The primary normal view is
+`ScoringScreen`, which reuses the detection engine hosted by
+`DownloadedCheckpointsScreen`; the latter also remains the diagnostic view.
+
+## Main modules
+
+| Path | Responsibility |
 | --- | --- |
-| `CompetitionEvent` | Per-rally competition settings: hashed event password, distance unit (`MILES`/`KILOMETERS`), score unit, maximum score, discovery settings, status. Distance and score units apply to all routes. |
-| Route additions | Lifecycle status: `PLANNING`, `ACTIVE`, or `COMPLETED`, with the existing rally relationship. Route plan data is immutable after transition to `ACTIVE`. Publishing from `PLANNING` to `ACTIVE` captures the shared event password. |
-| Checkpoint additions | Reuse the existing inherited route-item location and heading; add configurable acquisition radius (150 m default), planned-duration offset from segment start, restart delay, and optional per-control maximum score. Rename `PASSAGE_CONTROL` to `OFFCOURSE_CONTROL`. Timing values are stored as milliseconds. |
-| `CompetitionTeam` | Driver/navigator, car number, selected route, calculated scheduled start, and competition state. Enforce `(rally_id, car_number)` uniqueness. |
-| `CompetitionDevice` | Team installation identifier and `PRIMARY`/`BACKUP` role; exactly one primary device. Backup enrollment uses a one-time pairing QR. |
-| `CheckpointCrossing` | Immutable crossing evidence, ideal/actual time, score, plan version, device role, review-required flag/reason, and idempotency key. |
-| `TimeAllowance` | Auditable time adjustment with amount, sequence, device, and receipt state. |
-| `CompetitorLocation` | Periodic primary-device monitoring location. |
-| Message/SOS/withdrawal models | Event communication, acknowledgements, safety, and competition-state events. |
+| `models/competition_session.dart` | Minimal durable context required to resume a selected route. |
+| `models/competition_route_package.dart` | Decoded immutable route timing/configuration package. |
+| `models/competition_checkpoint.dart` | Downloaded checkpoint definition. |
+| `models/checkpoint_crossing.dart` | Captured crossing, timing, score, evidence, and sync state. |
+| `services/competition_api_client.dart` | Typed HTTP access to competitor endpoints. |
+| `services/checkpoint_detection_service.dart` | Candidate selection, geometry, heading, and crossing lifecycle. |
+| `services/checkpoint_scoring_service.dart` | Timing-plan based local expected-time and score calculation. |
+| `services/checkpoint_crossing_store.dart` | Durable per-run crossings and telemetry evidence. |
+| `services/result_submission_queue.dart` | Idempotent primary-device result outbox and retry. |
+| `services/time_allowance_store.dart` | Local current-segment TA until it is snapshotted at a control. |
+| `services/competition_session_store.dart` | Launch/resume/new-route lifecycle. |
+| `services/competition_device_credential_store.dart` | Secure storage for server-issued credentials. |
+| `widgets/precision_drive_calibration_gate.dart` | Magnetometer check, mount/calibration instruction, and fallback. |
 
-All competitor data remains tenant-scoped through the rally organization.
+## Session lifecycle
 
-## Proposed API surface
+```text
+launch
+  ├─ no valid session ──────────────> Find my rally
+  └─ saved session younger than 6d ─> Continue / Start new route / Reregister
+                                      │
+                                      └─ active session
+                                           ├─ register START
+                                           ├─ PrecisionDrive calibration
+                                           ├─ detect/score controls
+                                           └─ FINISH -> completed session
+```
 
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/compete/events/discover` | Find matching nearby rallies within one mile; no password is required. |
-| `GET /api/compete/events/{rallyId}/routes` | List an event's active competitor routes; no password is required. |
-| `POST /api/compete/events/{quickLink}/access` | Resolve a base-36 rally link and return its public competitor summary and active routes; password validation remains part of registration. |
-| `POST /api/compete/registrations` | Validate password; create/resume primary registration for the selected route. |
-| `POST /api/compete/registrations/{id}/backup-device` | Enroll backup device. |
-| `GET /api/compete/teams/{id}/plan` | Download immutable, versioned competition plan. |
-| `POST /api/compete/teams/{id}/crossings` | Idempotently submit primary crossing. |
-| `POST /api/compete/teams/{id}/time-allowances` | Submit TA event. |
-| `POST /api/compete/teams/{id}/locations` | Report primary-device location. |
-| `GET /api/compete/teams/{id}/messages` | Retrieve pending announcements. |
-| `POST /api/compete/messages/{id}/acknowledgements` | Acknowledge message. |
-| `POST /api/compete/teams/{id}/sos` | Submit SOS. |
-| `POST /api/compete/teams/{id}/withdrawal` | Withdraw team. |
-| `GET /api/compete/teams/{id}/score` | Server-recognized score and overrides. |
+`CompetitionSession` intentionally contains only resumable route context.
+Crossings, TA, telemetry, and submissions are separate stores keyed by the
+run ID. This prevents a new route from inheriting prior-route timing data.
 
-Discovery requires the event password in a TLS-protected POST body; it is never
-sent in a URL. A successful password check returns a short-lived credential
-scoped only to that event. Registration upgrades this to a team-scoped
-competitor credential, after which the shared password is discarded. Backup
-enrollment uses a short-lived, one-time pairing credential represented by the
-primary device's QR code.
+## Authentication and registration
 
-## Versioned competition plan
+1. Discovery requests nearby events without a password.
+2. The app lists active routes for the chosen rally.
+3. Password authentication returns a short-lived registration token.
+4. Registration returns the team entry and a scoped device credential.
+5. The credential is stored in secure storage and sent as a bearer token for
+   route package, checkpoint submission, telemetry, scoreboard, and pairing
+   operations.
 
-The downloaded plan contains rally/route identity, event time zone, plan
-version, official scheduled start, the server-calculated car-zero segment start
-and ideal arrival for each checkpoint, rally-wide car-start interval, score
-unit, maximum-score policy, and ordered checkpoints. Each
-checkpoint includes type, location, heading, radius, intercept tolerance,
-duration offset from segment start, restart delay, and score override. All
-timing data is expressed in milliseconds. The route-selected configuration
-download includes the 150-metre default acquisition radius and any
-event/control overrides.
+Server recovery endpoints permit an existing device registration to obtain a
+replacement credential. This is distinct from the event password and does not
+change recorded results.
 
-The plan is persisted atomically. A running team's plan must not change
-silently; server policy must define plan replacement/version behavior.
+## Route package and timing
 
-## Client architecture
+The package is the immutable client contract for an active run. It must carry
+all values required to score with no network connection:
 
-| Component | Responsibility |
-| --- | --- |
-| `competition_repository` | Durable registration, plan, results, outbox, and messages. |
-| `compete_api_client` | Scoped `/api/compete` communication. |
-| `registration_controller` | Nearby search, quick link/QR, route selection, and registration. |
-| `location_pipeline` | GPS, accuracy, heading, and speed sample capture. |
-| `checkpoint_detector` | Candidate radius, intercept, heading cone, tolerance, and first-pass rules. |
-| `precision_estimator` | Kalman-filtered position inside a candidate control area. |
-| `score_engine` | Deterministic segments, restart, TA, ideal-arrival, and score calculation. |
-| `sync_engine` | Durable outbox retry, idempotent submissions, location, and messages. |
-| `competition_screen` | Competitor controls, results, status, and alerts. |
+- rally/route IDs, names, time zone, status, and package/plan version;
+- car-zero start and per-item timing-plan arrivals;
+- car-start interval, scoring unit, and maximum-score policy;
+- acquisition radius and control geometry; and
+- ordered checkpoint types and segment/restart values.
 
-The score engine and detector should be pure Dart modules, testable with
-recorded location traces without Flutter.
+The app derives team timing from server-plan timestamps. It never recalculates
+planner route durations locally. For a timed checkpoint:
 
-## Crossing flow
+```text
+car offset       = car number × car-start interval
+team ideal time  = plan car-zero arrival + car offset + segment TA
+variance         = actual final intercept - team ideal time
+points           = floor(abs(variance in scoring unit)), capped if needed
+```
+
+At restart, the display computes a team segment start from ideal restart
+arrival + restart interval + car offset, rounded up to the next whole minute.
+The next checkpoint continues to use its timing-plan arrival value.
+
+## Location and detection pipeline
 
 ```text
 GPS sample
-  -> quality and heading validation
-  -> identify unfinalized checkpoints in acquisition radius
-  -> retain raw samples and create filtered candidate samples
-  -> calculate closest intercept and intercept time
-  -> apply heading-cone and 40 m tolerance
-  -> finalize first qualifying crossing
-  -> calculate provisional score
-  -> persist crossing and enqueue primary submission
+  -> normalize timestamp, accuracy, speed, heading
+  -> feed PrecisionDrive if calibrated/supported
+  -> consider eligible unfinished checkpoints
+  -> capture in-radius evidence for candidates
+  -> calculate baseline / trajectory intercept estimate
+  -> validate heading cone and intercept tolerance
+  -> capture first valid post-intercept point
+  -> final trajectory refinement
+  -> persist crossing and calculate local score
+  -> queue official submission on primary device
 ```
 
-Persisted evidence should include raw/filtered sample window, timestamp,
-accuracy, heading, intercept distance, plan version, and detector version.
+START and FINISH bypass the normal enter/exit directional requirement. START
+requires reliable proximity evidence and unlocks the calibration gate. FINISH
+is eligible only after at least one checkpoint is registered. Timed controls
+use geometry and heading validation; the first qualifying crossing wins.
 
-## Scoring model
+`PrecisionDriveCalibrationGate` first tests magnetometer availability. A
+missing magnetometer does not block competition: the user acknowledges the
+limitation, and the detector proceeds with GPS-only calibration behavior.
 
-```text
-team start = car-zero scheduled start + car number × car-start interval
-ideal arrival = server car-zero ideal arrival + car number × car-start interval
-adjusted ideal = ideal arrival + cumulative TA for future controls
-variance = actual intercept - adjusted ideal
-score = min(maximum score, floor(abs(variance in configured score units)))
-```
+## Evidence model
 
-`RESTART` establishes the next server-calculated car-zero segment time basis:
-the first whole minute at or after the restart's car-zero ideal time plus its
-configured restart pause.
-A TA cannot modify a previously finalized control; an appeal requires a
-RallyMaster manual override.
-`OFFCOURSE_CONTROL` applies maximum score to every remaining `TIMED_CONTROL`
-in its segment. `START`, `TIME_CHECK`,
-and `FINISH` record events but do not add direct score.
+For each crossing, retain the samples used within the acquisition area plus
+the calculated intercept values: latitude, longitude, heading, speed,
+accuracy, distance, timestamp, and baseline/provisional/final times. This
+evidence supports telemetry map review and server-side investigation.
 
-## Primary and backup behavior
+Telemetry upload is explicit. The server keeps one telemetry set per
+competitor/route; a subsequent upload replaces the prior set. This avoids
+multiple conflicting traces while still allowing a corrected upload.
 
-Both devices execute the same local plan, detector, and score engine. Primary
-events can sync. Backup crossing and score events remain local for later
-review. The server rejects official scoring submitted by a non-primary device.
-The primary issues a short-lived pairing QR; the backup scans it and receives
-only the scoped information required for backup operation.
+## Offline submission and TA snapshotting
+
+`ResultSubmissionQueue` is a durable outbox. It serializes a stable submission
+ID with each primary-device crossing, attempts upload immediately, and retries
+later. Server endpoints must treat a repeated submission ID as the same event.
+
+The TA UI changes only the local current-segment value. At the next applicable
+checkpoint, the crossing stores the applied TA and sends it in the result
+payload. The server persists a `CompetitorTimeAllowanceSnapshot` alongside the
+checkpoint result. Therefore a competitor can add or remove TA until the next
+control but cannot retroactively change the submitted snapshot.
+
+Backup-device crossings use the same detector and local store, but do not
+enter the official outbox. Their data is available as backup evidence to
+RallyMaster review.
+
+## Server interaction groups
+
+| Group | Examples |
+| --- | --- |
+| Discovery | discover nearby rallies; list active routes. |
+| Registration | authenticate password; create/restore registration; get latest registration; re-register. |
+| Package | download route package and checkpoints. |
+| Competition | submit checkpoints, obtain scoreboard, upload telemetry, retry pending results. |
+| Devices | create/redeem/remove backup pairing. |
+
+The client translates non-success HTTP responses to `CompetitionApiException`.
+Screens should surface a user-safe message while retaining status/body detail
+in debug diagnostics where useful.
+
+## UI design
+
+The scoring UI prioritizes glanceability:
+
+1. GPS status and rally/route identity.
+2. Rally Time, car number, segment start, segment TA, score, and optional
+   rally speed.
+3. Large, vertically centered TA increment/decrement controls.
+4. A scrolling completed-checkpoint table with checkpoint, type, score, time,
+   and submission status.
+
+The live scoreboard is a separate read-only screen and must never pause
+location capture or scoring. The gear menu owns non-driving actions: About,
+manual recalibration, telemetry upload, retry, live scoreboard, and
+re-registration.
 
 ## Security and privacy
 
-- Quick links are identifiers, not credentials.
-- Password verification occurs over TLS and uses a server-side password hash.
-- Registration is rate-limited.
-- The app stores only the scoped credential in secure storage.
-- SOS and withdrawal are durably recorded locally before network submission.
+- Event quick links and rally IDs are identifiers, not credentials.
+- Event passwords are submitted only for authentication and are never stored
+  as long-lived client secrets.
+- Scoped device credentials reside in secure storage.
+- All production API traffic uses HTTPS.
+- Server authorization restricts organizer results and telemetry to the
+  owning organization.
 
-## Decision log
+## Testing priorities
 
-1. `START` is the indexed discovery location, including multi-route rallies;
-   nearby-event date comparison uses the rally time zone. Existing rallies
-   default to `America/New_York` until an organizer selects another zone.
-2. Route lifecycle is `PLANNING`, `ACTIVE`, and `COMPLETED`; define who may
-   make each transition. Publishing to `ACTIVE` requires an event password.
-3. The default acquisition radius is 150 m; define allowed limits and whether
-   per-control overrides are enabled initially.
-4. Insufficient GPS evidence creates best-guess score with a review-required
-   flag; RallyMaster can accept it, use backup evidence, or exclude it.
-5. Define device-clock drift warning/blocking policy.
-6. Scores use floor rounding before capping.
-7. TA begins with `.5` and `1.0` minute buttons and only applies to future
-   controls; forgotten TA uses manual override.
-8. `OFFCOURSE_CONTROL` applies maximum score to all remaining timed controls
-   in its segment; define whether another off-course event changes anything.
-9. Rally-wide distance unit is miles or kilometers and controls both distance
-   and speed entry; scoring unit is seconds or cents and controls scoring only.
-10. Backup enrollment uses a primary-generated one-time QR pairing code;
-    define its expiry and recovery behavior.
-11. A route is immutable after `ACTIVE`; teams cannot change route after
-    registration.
-12. Define message delivery: polling versus push and retry/acknowledgement.
+- Pure geometry tests using recorded traces for heading, radius, and intercept
+  behavior.
+- Score tests for seconds/cents, floor rounding, maximum score, TA, and
+  restart transitions.
+- Persistence tests for launch/resume/new-route and six-day expiry.
+- Outbox/idempotency tests across offline, retry, and duplicate submission.
+- Device-role tests proving backup cannot submit official results.
+- Physical tests using ordinary phone GPS and external Android mock GPS,
+  including no-magnetometer GPS-only calibration.
+
+## Known deferred design areas
+
+- SOS, withdrawal, and organizer message delivery/acknowledgement.
+- Long-lived background location execution and battery policy.
+- Clock drift detection against event time.
+- Full backup-device promotion/replacement policy.
+- Competitor-facing detailed final-score explanation.

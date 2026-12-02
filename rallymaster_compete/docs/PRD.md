@@ -1,203 +1,186 @@
-# Product Requirements Document: RallyMaster Compete
+# RallyMaster Compete — Product Requirements
 
-## Purpose
+## Product summary
 
-RallyMaster Compete is the iOS and Android application used by a competitor
-team during a TSD rally. It detects checkpoint crossings, calculates a
-provisional score, works without cellular service, and reports competition
-state to RallyMaster. RallyMaster remains the official system of record for
-event configuration, results, and overrides.
+RallyMaster Compete is the iOS and Android companion used by a competitor team
+during a time-speed-distance rally. It downloads an active route package,
+records checkpoint crossings, calculates an offline score, and synchronizes
+results and evidence with RallyMaster Server. The server remains the official
+scoring authority.
+
+Current application version: `0.1.0`. The iOS deployment target is iOS 15.0.
 
 ## Goals
 
-- Make rally entry and team registration quick, while preventing unintended
-  registration.
-- Record reliable checkpoint crossings in normal, poor, and temporarily lost
-  GPS conditions.
-- Calculate a transparent provisional score entirely on the device.
-- Synchronize scoring and safety events whenever connectivity permits.
-- Keep the active competition screen awake with `WakelockPlus`.
+- Make discovery, route selection, registration, and restart recovery simple.
+- Detect controls reliably in degraded GPS conditions.
+- Give prompt checkpoint feedback while retaining reviewable evidence.
+- Continue scoring and queue submissions while offline.
+- Preserve an in-progress route after an app interruption.
 
-## Platforms and local operation
+## Roles
 
-- Flutter application for iOS and Android.
-- The active competition screen enables the wakelock and releases it when
-  competition is no longer active.
-- The selected route, checkpoint plan, score state, outbox, and pending
-  announcements must remain available locally.
+| Role | Responsibility |
+| --- | --- |
+| Primary device | Official team device; submits results and telemetry. |
+| Backup device | Paired team device; detects locally but does not submit official results. |
+| RallyMaster | Publishes routes, reviews exceptions, and finalizes scoring. |
 
-## Rally discovery and entry
+## Discovery, selection, and registration
 
-### Find my event
+### Find my rally
 
-**Find my event** obtains the device's GPS location and calls a new
-RallyMaster `/compete` API. The competitor supplies the event password before
-discovery. The server searches for matching rallies on the rally's current
-local date whose `START` checkpoint is within one mile. The `START` checkpoint
-is the definitive discovery location for the first release. The competitor
-then chooses from the event's `ACTIVE` routes.
-
-### Quick link
-
-The competitor can enter or scan a QR code containing a rally quick link. The
-link is the lower-case base-36 representation (`0-9`, `a-z`) of the rally ID.
-After resolving it, the competitor chooses an active route.
+**Find my rally** obtains the device GPS location and calls
+`GET /api/compete/events/discover`. It returns rallies when an `ACTIVE` route
+has a `START` control within the discovery distance (currently one mile) and
+the route is valid for the current date in the rally time zone. No password is
+requested until a competitor selects a route.
 
 ### Registration
 
-Registration collects driver first/last name, navigator first/last name, car
-number, selected route, and the RallyMaster-generated event password. The
-RallyMaster is prompted to set this password when publishing a route from
-`PLANNING` to `ACTIVE`. The password is shared by event competitors and is
-validated only after a competitor selects a route, immediately before team
-registration. Discovery and active-route selection do not require a password,
-so a competitor is not prompted when no matching rally is found. It is not a
-RallyMaster user-account password. The server authoritatively enforces unique
-car numbers within a rally.
+After route selection, the competitor enters the shared event password. The
+client calls `POST /api/compete/authenticate` to obtain a short-lived
+registration token, then submits driver and navigator names, car number, route
+selection, and a stable local device identifier. The server issues a scoped
+device credential.
 
-## Team and devices
+Registrations are route-specific. For a later route/day in the same rally, the
+app prepopulates values from the device's most recent registration, while the
+competitor may edit them. The server enforces car-number uniqueness for the
+route.
 
-One team/car has one **primary** device and may register one backup device.
+The confirmation screen shows rally, route, car number, driver, navigator,
+and scheduled rally start before scoring begins. It also provides route back
+navigation and backup-device enrollment.
 
-- The primary device submits official scoring events.
-- The backup runs the same local detection and scoring logic but does not send
-  scoring events to the server.
-- RallyMaster can manually use backup evidence as an override if a primary
-  result is missing or disputed. Automated reconciliation is out of scope.
-- The primary device offers **Add backup device**, displaying a one-time QR
-  pairing code. The backup app offers **Register as backup device** and scans
-  that QR code to receive its team registration information.
+## Resuming and re-registering
 
-## Checkpoint detection
+The app persists the selected route, route package, registration, crossing
+evidence, time allowances, and pending submissions. On launch it offers to
+continue an incomplete route or start a new route. A session older than six
+days is not resumed automatically. Completed routes can be viewed without
+running PrecisionDrive calibration again.
 
-Each checkpoint has location, required heading, and configuration. Once the
-car enters the configured GPS acquisition radius, the app collects samples,
-supplements them with a Kalman-filtered estimate, and calculates the closest
-intercept of the vehicle course to the checkpoint.
+**Reregister** is available to recover a lost device credential or reset local
+registration state without silently deleting official server results.
 
-The default acquisition radius is **150 metres**, downloaded as part of the
-selected route's competition configuration. RallyMaster may configure the
-value per event or control. At typical rally speeds of 40–45 mph, the default
-provides about 15 seconds of in-radius travel for a near-center pass while the
-separate 40-metre intercept criterion prevents a large radius from counting a
-distant pass.
+## Downloaded route package
 
-A crossing counts only when:
+The versioned package contains the rally/route identity, time zone, scoring
+unit, car-zero timing-plan points, car-start interval, checkpoint ordering,
+location, heading, acquisition radius, intercept tolerance, maximum score,
+and segment/restart timing values. A run continues from its downloaded package
+without requiring a network request.
 
-- it is the first qualifying pass for that checkpoint;
-- the absolute heading difference is at most 60 degrees (a 120-degree total
-  travel cone); and
-- the calculated intercept is within 40 metres of the checkpoint.
+## PrecisionDrive and control detection
 
-Samples outside the acquisition radius do not participate in the intercept.
-Wrong-direction and repeated passes are ignored. When insufficient GPS evidence
-prevents a valid intercept, the app produces its best available crossing and
-score estimate, flags it for RallyMaster review, and retains raw and filtered
-evidence. RallyMaster may accept the competitor estimate, use backup-device
-evidence, or exclude the checkpoint from final scoring.
+The app uses shared `rally_lib` PrecisionDrive assistance where supported.
+Calibration starts only after `START` is registered because teams commonly
+approach START on foot. A device without a magnetometer displays an
+acknowledgement and proceeds with GPS-only calibration. The gear menu provides
+manual recalibration.
+
+For controls inside the configured acquisition radius, the app records GPS
+position, heading, speed, accuracy, and PrecisionDrive estimates.
+
+- `START` and `FINISH` use proximity-oriented handling; they do not require a
+  full enter/exit pass or heading match.
+- Directional controls require the configured heading cone (currently 120°
+  total) and intercept tolerance (currently 40 m).
+- Only the first qualifying pass for a checkpoint is used.
+- `FINISH` is ignored until at least one checkpoint has registered. It then
+  marks the route complete and disables further scoring.
+
+The detector holds points through the computed intercept and uses the first
+valid post-intercept point to refine final trajectory time. It provides an
+immediate audible crossing acknowledgement near the predicted intercept, then
+posts the score only after final timing is available. Baseline, provisional,
+and final timing remain visible in the diagnostic screen for field testing.
 
 ## Timing and scoring
 
-The phone clock is the competitor app's official time source. Times are stored
-and submitted as UTC instants; the UI uses the rally's local time zone.
+The server provides car-zero timing-plan values in epoch milliseconds. The
+client calculates team expectations as:
 
-The server downloads a calculated **car-zero timing plan** in milliseconds.
-Car zero begins at the official scheduled start. Each compete client derives
-its own team timing by adding its car number multiplied by the rally-wide car
-start interval (one minute by default; car 5 ordinarily adds five minutes).
-A checkpoint duration is an offset from its segment start. The server
-calculates each car-zero ideal arrival using the most recent restart time; the
-app adds only the team offset and any valid, forward-only time allowances.
+```text
+team offset = car number × rally car-start interval
+expected time = car-zero plan arrival + team offset + segment TA
+```
 
-The client must not independently calculate restart or segment timing from
-planner data. The downloaded plan contains the car-zero segment start and
-ideal time for each checkpoint so scoring remains deterministic offline.
+At a restart, the displayed team segment-start time is the ideal restart
+arrival plus restart interval plus the team offset, rounded up to the next
+whole minute. The server timing plan remains the authoritative timing basis.
 
-The RallyMaster configures score units:
+For a `TIMED_CONTROL`, the client floors the absolute early/late variance in
+the configured unit and applies the maximum checkpoint score when set:
 
-- **seconds**: one point for every second early or late; or
-- **cents**: one point for every one-hundredth of a minute early or late.
+- **seconds**: one point per second;
+- **cents**: one point per one-hundredth of a minute.
 
-Early and late arrivals score equally. The absolute variance is rounded down
-using floor semantics before a control maximum is applied (for example, `5.9`
-score units becomes `5`). Total score is the sum of control scores and segment
-penalties.
+The app submits the client calculation. The server recalculates it, and a
+mismatch is marked for RallyMaster review rather than silently finalized.
 
 ### Time allowance
 
-The active screen provides `.5`-minute and `1.0`-minute TA (time allowance)
-buttons for a known delay. A TA adjusts subsequent ideal arrival calculations,
-is stored locally, and is submitted as an auditable event by the primary
-device. A TA applies only to controls that have not yet finalized. A forgotten
-TA requires a RallyMaster appeal and manual override.
+The scoring UI has `30 sec` and `1 min` TA controls with plus/minus actions.
+Segment TA affects future controls only and resets at a restart. TA changes
+stay local until the next applicable checkpoint is crossed; the exact applied
+amount is snapshotted and submitted with that checkpoint. This allows a team
+to remove unused TA before reaching the control.
 
-## Checkpoint rules
+## Checkpoint behavior
 
-`PASSAGE_CONTROL` will be renamed to `OFFCOURSE_CONTROL` before competition
-support is implemented.
-
-| Type | Behavior |
+| Type | Required behavior |
 | --- | --- |
-| `START` | Location stamp used for event discovery; not scored. |
-| `TIMED_CONTROL` | Scored against its ideal arrival. |
-| `TIME_CHECK` | Crossing is recorded but does not score. |
-| `OFFCOURSE_CONTROL` | Team receives maximum score for every remaining `TIMED_CONTROL` in the segment. |
-| `RESTART` | Ends a segment, resets mileage, applies the configured restart pause, and establishes the next car-zero segment start on the first whole minute after that pause. |
-| `FINISH` | Records completion and notifies RallyMaster. |
+| `START` | Record startup; unlock PrecisionDrive calibration; no score. |
+| `TIMED_CONTROL` | Record final intercept time and points. |
+| `TIME_CHECK` | Record crossing only. |
+| `OFFCOURSE_CONTROL` | Support server-defined off-course segment treatment. |
+| `RESTART` | Begin a segment and reset segment TA. |
+| `FINISH` | Complete the route, play finish feedback, stop scoring. |
 
-A segment is the portion of a route between `RESTART` controls.
+## Offline operation, telemetry, and sync
 
-Once RallyMaster publishes a route as `ACTIVE`, its competition plan is
-immutable. A registered team cannot change to another route.
+- Detection and client scoring work from local package data.
+- Primary-device checkpoint results enter a durable, idempotent submission
+  queue and are retried after failure or by explicit user action.
+- The UI shows pending, submitted, synced, and review-required state.
+- In-radius samples and calculated intercept evidence are retained for each
+  crossing. Telemetry upload is available from the gear menu.
+- A later telemetry upload replaces prior telemetry for that competitor/route,
+  leaving one current reviewable set on the server.
 
-## Units
+## Backup devices
 
-The RallyMaster selects the rally-wide distance unit when creating the rally:
-**miles** or **kilometers**. It applies to every route's distance and speed
-values; speed is MPH for miles and KPH for kilometers. The RallyMaster also
-selects the rally-wide scoring unit: **seconds** or **cents**. Scoring-unit
-selection affects score conversion only. Both selections are included in the
-downloaded competition plan and cannot vary by route.
+The primary can create a one-time pairing QR from confirmation or scoring. A
+backup selects **Register as backup device**, scans the QR, and receives the
+team/package context needed for local detection. Backup results are not
+official submissions. RallyMaster may use backup evidence in a dispute while
+retaining the primary device's TA snapshot for that control.
 
-## Offline and sync behavior
+## Competitor experience
 
-- The complete competition plan is downloaded before competition begins.
-- Crossing detection and provisional scoring work fully offline.
-- After each scored checkpoint, the primary device attempts submission.
-- Failed events are stored in a durable outbox and retried periodically and on
-  connectivity restoration.
-- All event submission must be idempotent to prevent duplicate scores.
-- The UI shows pending and synchronized state without blocking scoring.
+The normal scoring screen contains:
 
-## RallyMaster support, privacy, and safety
+- GPS status, rally and route name;
+- Rally Time, car number, segment start, segment TA, total score, and rally
+  speed when configured;
+- TA controls;
+- a completed-checkpoint list with Checkpoint, Type, Score, Time, and Status;
+- gear actions for About, live scoreboard, telemetry upload, retrying pending
+  submissions, recalibration, and re-registration.
 
-- Primary-device location is reported no more frequently than every 10 seconds.
-- Location is visible only to authorized RallyMaster event staff.
-- SOS sends current location and an optional message.
-- A competitor can withdraw from competition.
-- RallyMaster messages appear as acknowledgement-required popups. Scoring
-  continues while a message is unacknowledged.
+The live scoreboard is informational: it shows car numbers and points only,
+and never interrupts active scoring. The diagnostic screen is retained for
+testing but is not the normal driver-facing interface.
 
-SOS escalation and acknowledgement workflows are deferred.
+## Privacy, safety, and deferred work
 
-## Competition UX
+The app requires location access for discovery and scoring. Route, device,
+location, and telemetry data are used solely for the selected rally and are
+available to its authorized RallyMaster organization. The app is a rally aid,
+not a safety system; competitors remain responsible for lawful safe driving.
 
-The active screen is split between:
-
-- a checkpoint table showing controls, provisional results, and scores; and
-- a status/control area showing rally name, car number, TA, SOS, and withdrawal
-  actions.
-
-Portrait and landscape layouts will be designed in the initial active-scoring
-slice.
-
-## Deferred work
-
-- Automated backup-device reconciliation.
-- Complete SOS workflow and rescue escalation.
-- Final real-time scoreboard.
-- Advanced background tracking while the app is suspended.
-
-## Open decisions
-
-See [DESIGN.md](DESIGN.md) for the technical design and decision log.
+Deferred: SOS/withdrawal and alert workflows, comprehensive background
+tracking, clock-drift policy, competitor-facing final-score detail, and a
+fully automated backup-device replacement policy.
