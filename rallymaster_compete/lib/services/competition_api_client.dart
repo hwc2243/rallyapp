@@ -323,15 +323,51 @@ class CompetitionApiClient {
     required double accuracy,
   }) async {
     final response = await _client.post(
-      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/live-location'),
-      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $credential'},
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/live-location'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
       body: jsonEncode({
         'recordedAtEpochMillis': recordedAt.millisecondsSinceEpoch,
-        'latitude': latitude, 'longitude': longitude, 'heading': heading,
-        'speed': speed, 'accuracy': accuracy,
+        'latitude': latitude,
+        'longitude': longitude,
+        'heading': heading,
+        'speed': speed,
+        'accuracy': accuracy,
       }),
     );
-    if (response.statusCode != 204) throw CompetitionApiException(response.statusCode, response.body);
+    if (response.statusCode != 204)
+      throw CompetitionApiException(response.statusCode, response.body);
+  }
+
+  Future<void> requestSos({
+    required int routeId,
+    required String credential,
+    required String incidentId,
+    required DateTime occurredAt,
+    required double latitude,
+    required double longitude,
+    String? message,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/sos'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+      body: jsonEncode({
+        'incidentId': incidentId,
+        'occurredAtEpochMillis': occurredAt.millisecondsSinceEpoch,
+        'latitude': latitude,
+        'longitude': longitude,
+        'message': message,
+      }),
+    );
+    if (response.statusCode != 204) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
   }
 
   Future<CompetitionTelemetryUploadResult> uploadTelemetry({

@@ -408,6 +408,31 @@
 		</finder>
 	</entity>
 
+	<!-- A durable request for organizer assistance from a primary competing
+		device.  The client-generated incidentId makes offline retries idempotent. -->
+	<entity name="competitionIncident" db-name="competition_incident"
+		multitenant="true">
+		<attribute name="incidentId" type="string" />
+		<attribute name="incidentType" type="enum" enum-values="SOS" />
+		<attribute name="status" type="enum"
+			enum-values="ACTIVE,ACKNOWLEDGED,RESOLVED" />
+		<attribute name="occurredAt" type="datetime" />
+		<attribute name="message" type="string" />
+		<attribute name="latitude" type="double" />
+		<attribute name="longitude" type="double" />
+		<attribute name="acknowledgedAt" type="datetime" />
+
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one"
+			api-reference="none" />
+		<related name="route" entity="route" relationship="many_to_one"
+			api-reference="none" />
+
+		<finder unique="true">
+			<finder-attribute name="rallyEntry" />
+			<finder-attribute name="incidentId" />
+		</finder>
+	</entity>
+
 	<entity name="routeItem" db-name="route_item" abstract="true" multitenant="true">
 		<!-- Useful as a discriminator for clients and API payloads. -->
 		<attribute name="itemType" type="enum" enum-values="NRI,CHECKPOINT" />

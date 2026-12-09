@@ -38,6 +38,7 @@ public class CompetitionApiSecurityConfiguration {
             .requestMatchers(HttpMethod.DELETE, "/api/compete/registrations/*/backup-device").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/routes/*/telemetry").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/compete/routes/*/live-location").permitAll()
+			.requestMatchers(HttpMethod.POST, "/api/compete/routes/*/sos").permitAll()
             // Competition devices authenticate at the application boundary with
             // X-Competition-Device-Id.  The result controller validates that the
             // device is registered for the active route before accepting data.

@@ -16,6 +16,7 @@ import '../models/competition_session.dart';
 import '../models/discovered_rally.dart';
 import '../models/time_allowance.dart';
 import '../models/pending_result_submission.dart';
+import '../models/pending_sos.dart';
 import '../services/competition_api_client.dart';
 import '../services/checkpoint_crossing_store.dart';
 import '../services/checkpoint_detection_service.dart';
@@ -26,6 +27,7 @@ import '../services/competition_session_store.dart';
 import 'scoreboard_screen.dart';
 import '../services/time_allowance_store.dart';
 import '../services/result_submission_queue.dart';
+import '../services/sos_queue.dart';
 import '../widgets/rallymaster_compete_about_dialog.dart';
 import '../widgets/precision_drive_calibration_gate.dart';
 import 'backup_pairing_screens.dart';
@@ -69,6 +71,7 @@ class _DownloadedCheckpointsScreenState
   final _timeAllowanceStore = TimeAllowanceStore();
   final _sessionStore = CompetitionSessionStore();
   final _resultQueue = ResultSubmissionQueue();
+  final _sosQueue = SosQueue();
   final _competitionAlerts = CompetitionAlertService();
   final _scoringService = const CheckpointScoringService();
   late final SensorFusionService _sensorFusion;
@@ -77,6 +80,7 @@ class _DownloadedCheckpointsScreenState
   Timer? _rallyClockTimer;
   Timer? _submissionRetryTimer;
   DateTime? _lastLiveLocationReport;
+  Position? _lastPosition;
   final _completedCheckpointController = ScrollController();
   List<CompetitionCheckpoint>? _checkpoints;
   CompetitionRoutePackage? _routePackage;
@@ -85,6 +89,7 @@ class _DownloadedCheckpointsScreenState
   List<TimeAllowance> _allowances = const [];
   Map<int, CheckpointScore> _scores = const {};
   List<PendingResultSubmission> _pendingResults = const [];
+  List<PendingSos> _pendingSos = const [];
   String? _error;
   String? _detectionStatus;
   var _loading = true;
@@ -126,8 +131,10 @@ class _DownloadedCheckpointsScreenState
     if (!_isBackupDevice) {
       _submissionRetryTimer = Timer.periodic(const Duration(seconds: 15), (_) {
         unawaited(_submitPendingResults());
+        unawaited(_submitPendingSos());
       });
     }
+    unawaited(_loadPendingSos());
     _restoreOrDownload();
   }
 
@@ -152,6 +159,7 @@ class _DownloadedCheckpointsScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_isBackupDevice) {
       unawaited(_submitPendingResults());
+      unawaited(_submitPendingSos());
     }
   }
 
@@ -331,22 +339,141 @@ class _DownloadedCheckpointsScreenState
 
   void _onGpsPosition(Position position) {
     if (!mounted) return;
-    setState(() => _gpsAccuracyMeters = position.accuracy);
+    setState(() {
+      _gpsAccuracyMeters = position.accuracy;
+      _lastPosition = position;
+    });
     _reportLiveLocation(position);
+  }
+
+  Future<void> _loadPendingSos() async {
+    final values = await _sosQueue.load(widget.route.id, _runId);
+    if (mounted) setState(() => _pendingSos = values);
+    if (values.isNotEmpty) unawaited(_submitPendingSos());
+  }
+
+  Future<void> _requestSos() async {
+    if (_isBackupDevice) return;
+    final message = await _showSosDialog();
+    if (message == null || !mounted) return;
+    Position? position = _lastPosition;
+    try {
+      position ??= await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('SOS needs a current GPS location.')),
+        );
+      }
+      return;
+    }
+    final now = DateTime.now();
+    final sos = PendingSos(
+      incidentId: 'sos-${now.microsecondsSinceEpoch.toRadixString(36)}',
+      occurredAt: now,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      message: message.isEmpty ? null : message,
+    );
+    final values = [..._pendingSos, sos];
+    setState(() => _pendingSos = values);
+    await _sosQueue.save(widget.route.id, _runId, values);
+    await _submitPendingSos();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _pendingSos.contains(sos)
+                ? 'SOS saved and will be sent when connected.'
+                : 'SOS sent to the RallyMaster.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<String?> _showSosDialog() async {
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Request SOS assistance?'),
+        content: TextField(
+          controller: controller,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Message (optional)',
+            hintText: 'Describe the assistance you need',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade800),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.sos),
+            label: const Text('Send SOS'),
+          ),
+        ],
+      ),
+    );
+    final value = confirmed == true ? controller.text.trim() : null;
+    controller.dispose();
+    return value;
+  }
+
+  Future<void> _submitPendingSos() async {
+    if (_isBackupDevice || _pendingSos.isEmpty) return;
+    final credential = await CompetitionDeviceCredentialStore.read();
+    if (credential == null) return;
+    final remaining = <PendingSos>[];
+    for (final sos in _pendingSos) {
+      try {
+        await _apiClient.requestSos(
+          routeId: widget.route.id,
+          credential: credential,
+          incidentId: sos.incidentId,
+          occurredAt: sos.occurredAt,
+          latitude: sos.latitude,
+          longitude: sos.longitude,
+          message: sos.message,
+        );
+      } catch (_) {
+        remaining.add(sos);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _pendingSos = remaining);
+    await _sosQueue.save(widget.route.id, _runId, remaining);
   }
 
   Future<void> _reportLiveLocation(Position position) async {
     if (widget.deviceRole != 'PRIMARY' || widget.route.id <= 0) return;
     final now = DateTime.now();
-    if (_lastLiveLocationReport != null && now.difference(_lastLiveLocationReport!).inSeconds < 10) return;
+    if (_lastLiveLocationReport != null &&
+        now.difference(_lastLiveLocationReport!).inSeconds < 10)
+      return;
     _lastLiveLocationReport = now;
     final credential = await CompetitionDeviceCredentialStore.read();
     if (credential == null) return;
     try {
       await _apiClient.reportLiveLocation(
-        routeId: widget.route.id, credential: credential, recordedAt: position.timestamp,
-        latitude: position.latitude, longitude: position.longitude, heading: position.heading,
-        speed: position.speed, accuracy: position.accuracy,
+        routeId: widget.route.id,
+        credential: credential,
+        recordedAt: position.timestamp,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        heading: position.heading,
+        speed: position.speed,
+        accuracy: position.accuracy,
       );
     } catch (_) {
       // Live view is best effort; it must never interrupt checkpoint scoring.
@@ -863,6 +990,13 @@ class _DownloadedCheckpointsScreenState
           widget.scoringMode ? 'RallyMaster Compete' : 'Downloaded checkpoints',
         ),
         actions: [
+          if (!_isBackupDevice)
+            IconButton(
+              tooltip: 'Request SOS assistance',
+              color: Colors.red.shade700,
+              onPressed: _requestSos,
+              icon: const Icon(Icons.sos),
+            ),
           PopupMenuButton<_CheckpointMenuAction>(
             tooltip: 'Menu',
             icon: const Icon(Icons.settings_outlined),
