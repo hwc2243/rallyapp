@@ -35,3 +35,43 @@ current route-planning workflow.
 - [ ] Configure iOS Push Notifications and Remote Notifications capabilities,
   upload the APNs authentication key to Firebase, and keep Firebase sender
   credentials outside source control.
+
+## Route documents and exports
+
+- [ ] Generate a competitor-facing printable route-instruction document that
+  includes NRIs and omits checkpoints and other organizer-only controls.
+- [ ] Support a useful export format such as PDF and/or CSV, with a clear
+  route/rally title, date, and version or generation timestamp.
+- [ ] Add final-results export and per-car scorecards for RallyMaster review,
+  competitor distribution, and event records.
+
+## Test Drive mode
+
+- [ ] Replace the current Test Drive placeholder with a non-official route
+  execution mode for `PLAN` routes.
+- [ ] Validate GPS/PrecisionDrive calibration, route progression, checkpoint
+  detection, and timing-plan behavior without creating official competitor
+  scores, registrations, or results.
+- [ ] Clearly mark Test Drive data as non-official and provide a way to reset
+  a test run before planning resumes.
+
+## Backup-device operations
+
+- [ ] Extend organizer review tools for comparing primary and backup checkpoint
+  evidence side-by-side, including applied time allowances.
+- [ ] Define and implement the operator workflow for selecting backup evidence
+  as the official result, recording its reason, and exposing the decision in
+  the audit history.
+- [ ] Evaluate a future backup-device replacement/promotion policy separately;
+  it must not silently replace the primary device's official authority.
+
+## Operational history and resilience
+
+- [ ] Add a dedicated SOS and route-alert history view, including recipients,
+  delivery/acknowledgement timestamps, cancellations, resolutions, and export.
+- [ ] Add visible operational queue status and recovery tools for pending score
+  submissions, telemetry uploads, SOS requests, alert acknowledgements, and
+  other offline work.
+- [ ] Run end-to-end field tests covering loss/restoration of connectivity,
+  app restart/crash recovery, alert/SOS lifecycle, scoring submission retry,
+  and production database upgrades.
