@@ -49,6 +49,30 @@ public interface BaseCompetitionIncident<RALLYENTRY, ROUTE>
   public void setAcknowledgedAt (LocalDateTime acknowledgedAt);
   
 
+  public String getAcknowledgementMessage ();
+  public void setAcknowledgementMessage (String acknowledgementMessage);
+  
+
+  public Long getAcknowledgedByUserId ();
+  public void setAcknowledgedByUserId (Long acknowledgedByUserId);
+  
+
+  public LocalDateTime getCompetitorConfirmedAt ();
+  public void setCompetitorConfirmedAt (LocalDateTime competitorConfirmedAt);
+  
+
+  public LocalDateTime getResolvedAt ();
+  public void setResolvedAt (LocalDateTime resolvedAt);
+  
+
+  public String getResolutionMessage ();
+  public void setResolutionMessage (String resolutionMessage);
+  
+
+  public Long getResolvedByUserId ();
+  public void setResolvedByUserId (Long resolvedByUserId);
+  
+
   public Long getOrganizationId ();
   public void setOrganizationId (Long organizationId);
   

@@ -37,6 +37,20 @@ implements Multitenant,  Serializable
 @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
   protected LocalDateTime acknowledgedAt = null;
   
+  protected String acknowledgementMessage = null;
+  
+  protected Long acknowledgedByUserId = null;
+  
+@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+  protected LocalDateTime competitorConfirmedAt = null;
+  
+@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+  protected LocalDateTime resolvedAt = null;
+  
+  protected String resolutionMessage = null;
+  
+  protected Long resolvedByUserId = null;
+  
   protected Long organizationId = null;
   
 
@@ -57,6 +71,12 @@ implements Multitenant,  Serializable
     this.latitude = builder.latitude;
     this.longitude = builder.longitude;
     this.acknowledgedAt = builder.acknowledgedAt;
+    this.acknowledgementMessage = builder.acknowledgementMessage;
+    this.acknowledgedByUserId = builder.acknowledgedByUserId;
+    this.competitorConfirmedAt = builder.competitorConfirmedAt;
+    this.resolvedAt = builder.resolvedAt;
+    this.resolutionMessage = builder.resolutionMessage;
+    this.resolvedByUserId = builder.resolvedByUserId;
     this.organizationId = builder.organizationId;
   }
 
@@ -157,6 +177,72 @@ implements Multitenant,  Serializable
   }
   
 
+  public String getAcknowledgementMessage ()
+  {
+    return this.acknowledgementMessage;
+  }
+  
+  public void setAcknowledgementMessage (String acknowledgementMessage)
+  {
+    this.acknowledgementMessage = acknowledgementMessage;
+  }
+  
+
+  public Long getAcknowledgedByUserId ()
+  {
+    return this.acknowledgedByUserId;
+  }
+  
+  public void setAcknowledgedByUserId (Long acknowledgedByUserId)
+  {
+    this.acknowledgedByUserId = acknowledgedByUserId;
+  }
+  
+
+  public LocalDateTime getCompetitorConfirmedAt ()
+  {
+    return this.competitorConfirmedAt;
+  }
+  
+  public void setCompetitorConfirmedAt (LocalDateTime competitorConfirmedAt)
+  {
+    this.competitorConfirmedAt = competitorConfirmedAt;
+  }
+  
+
+  public LocalDateTime getResolvedAt ()
+  {
+    return this.resolvedAt;
+  }
+  
+  public void setResolvedAt (LocalDateTime resolvedAt)
+  {
+    this.resolvedAt = resolvedAt;
+  }
+  
+
+  public String getResolutionMessage ()
+  {
+    return this.resolutionMessage;
+  }
+  
+  public void setResolutionMessage (String resolutionMessage)
+  {
+    this.resolutionMessage = resolutionMessage;
+  }
+  
+
+  public Long getResolvedByUserId ()
+  {
+    return this.resolvedByUserId;
+  }
+  
+  public void setResolvedByUserId (Long resolvedByUserId)
+  {
+    this.resolvedByUserId = resolvedByUserId;
+  }
+  
+
   public Long getOrganizationId ()
   {
     return this.organizationId;
@@ -209,6 +295,18 @@ implements Multitenant,  Serializable
   
   private LocalDateTime acknowledgedAt = null;
   
+  private String acknowledgementMessage = null;
+  
+  private Long acknowledgedByUserId = null;
+  
+  private LocalDateTime competitorConfirmedAt = null;
+  
+  private LocalDateTime resolvedAt = null;
+  
+  private String resolutionMessage = null;
+  
+  private Long resolvedByUserId = null;
+  
   private Long organizationId = null;
   
 
@@ -255,6 +353,36 @@ implements Multitenant,  Serializable
 
     public Builder acknowledgedAt(LocalDateTime acknowledgedAt) {
       this.acknowledgedAt = acknowledgedAt;
+      return this;
+    }
+
+    public Builder acknowledgementMessage(String acknowledgementMessage) {
+      this.acknowledgementMessage = acknowledgementMessage;
+      return this;
+    }
+
+    public Builder acknowledgedByUserId(Long acknowledgedByUserId) {
+      this.acknowledgedByUserId = acknowledgedByUserId;
+      return this;
+    }
+
+    public Builder competitorConfirmedAt(LocalDateTime competitorConfirmedAt) {
+      this.competitorConfirmedAt = competitorConfirmedAt;
+      return this;
+    }
+
+    public Builder resolvedAt(LocalDateTime resolvedAt) {
+      this.resolvedAt = resolvedAt;
+      return this;
+    }
+
+    public Builder resolutionMessage(String resolutionMessage) {
+      this.resolutionMessage = resolutionMessage;
+      return this;
+    }
+
+    public Builder resolvedByUserId(Long resolvedByUserId) {
+      this.resolvedByUserId = resolvedByUserId;
       return this;
     }
 

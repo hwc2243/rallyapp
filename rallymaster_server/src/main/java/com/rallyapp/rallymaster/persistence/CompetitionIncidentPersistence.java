@@ -5,4 +5,5 @@ import com.rallyapp.rallymaster.persistence.base.BaseCompetitionIncidentPersiste
 
 public interface CompetitionIncidentPersistence extends BaseCompetitionIncidentPersistence<CompetitionIncidentEntity,Long>
 {
+	public java.util.List<CompetitionIncidentEntity> findByOrganizationIdAndRoute_Rally_Id(Long organizationId, Long rallyId);
 } 

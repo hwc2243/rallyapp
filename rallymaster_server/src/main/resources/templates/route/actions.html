@@ -54,5 +54,74 @@
         </div>
       </form>
     </div></section>
+
+    <section class="card border-0 shadow-sm mt-4" th:if="${!#lists.isEmpty(incidents)}">
+      <div class="card-header bg-danger-subtle text-danger-emphasis">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i><strong>SOS incidents</strong>
+      </div>
+      <div class="list-group list-group-flush">
+        <div class="list-group-item" th:each="incident : ${incidents}">
+          <div class="d-flex justify-content-between gap-3">
+            <div>
+              <strong th:text="|Car ${incident.rallyEntry.carNumber} SOS|">Car SOS</strong>
+              <span class="badge ms-2"
+                    th:classappend="${incident.status.name() == 'ACTIVE'} ? ' text-bg-danger' : (${incident.status.name() == 'ACKNOWLEDGED'} ? ' text-bg-warning' : ' text-bg-secondary')"
+                    th:text="${incident.status}">ACTIVE</span>
+              <div class="small text-body-secondary mt-1" th:text="${incident.message ?: 'No message supplied'}">Message</div>
+              <div class="small text-body-secondary" th:if="${incident.acknowledgementMessage}" th:text="${incident.acknowledgementMessage}"></div>
+            </div>
+            <div class="text-end" th:if="${incident.status.name() == 'ACTIVE'}">
+              <form method="post" th:action="@{/rally/{rallyId}/routes/{routeId}/incidents/{incidentId}/acknowledge(rallyId=${rally.id},routeId=${route.id},incidentId=${incident.id})}">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button class="btn btn-danger" type="submit">Acknowledge</button>
+              </form>
+            </div>
+          </div>
+          <form class="mt-3 d-flex gap-2" method="post" th:if="${incident.status.name() == 'ACKNOWLEDGED'}"
+                th:action="@{/rally/{rallyId}/routes/{routeId}/incidents/{incidentId}/resolve(rallyId=${rally.id},routeId=${route.id},incidentId=${incident.id})}">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input class="form-control" name="resolutionMessage" required maxlength="500" placeholder="Required resolution note">
+            <button class="btn btn-outline-success text-nowrap" type="submit">Resolve</button>
+          </form>
+          <div class="small text-success mt-2" th:if="${incident.status.name() == 'RESOLVED'}"
+               th:text="|Resolved: ${incident.resolutionMessage}|">Resolved</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm mt-4" th:if="${route.status.name() == 'ACTIVE'}">
+      <div class="card-header"><i class="bi bi-megaphone me-2"></i><strong>Route alerts</strong></div>
+      <div class="card-body">
+        <form method="post" th:action="@{/rally/{rallyId}/routes/{routeId}/alerts(rallyId=${rally.id},routeId=${route.id})}">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="alertType">Type</label>
+              <select class="form-select" id="alertType" name="alertType"><option value="INFORMATION">Information</option><option value="WARNING">Warning</option><option value="EMERGENCY">Emergency</option></select>
+            </div>
+            <div class="col-md-8"><label class="form-label">Target audience</label>
+              <div><div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="targetAudience" value="ALL" checked id="targetAll"><label class="form-check-label" for="targetAll">All registered cars</label></div>
+              <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="targetAudience" value="SELECTED" id="targetSelected"><label class="form-check-label" for="targetSelected">Selected cars</label></div></div>
+            </div>
+            <div class="col-12" th:if="${!#lists.isEmpty(alertRecipients)}"><div class="border rounded p-2 small">
+              <div class="form-check form-check-inline" th:each="recipient : ${alertRecipients}">
+                <input class="form-check-input" type="checkbox" name="rallyEntryIds" th:value="${recipient.id}" th:id="|recipient-${recipient.id}|">
+                <label class="form-check-label" th:for="|recipient-${recipient.id}|" th:text="|Car ${recipient.carNumber} · ${recipient.driverLastName} / ${recipient.navigatorLastName}|">Car</label>
+              </div>
+            </div></div>
+            <div class="col-12"><label class="form-label" for="alertMessage">Message</label><textarea class="form-control" id="alertMessage" name="message" maxlength="500" required rows="3"></textarea></div>
+            <div class="col-12 text-end"><button class="btn btn-primary" type="submit"><i class="bi bi-send me-1"></i>Send alert</button></div>
+          </div>
+        </form>
+        <div class="mt-4" th:if="${!#lists.isEmpty(alerts)}">
+          <div class="small text-body-secondary mb-2">Active and recent alerts</div>
+          <div class="border rounded p-2 mb-2" th:each="alert : ${alerts}">
+            <div class="d-flex justify-content-between gap-2"><div><strong th:text="${alert.alertType}">TYPE</strong><span class="badge text-bg-secondary ms-2" th:text="${alert.status}">ACTIVE</span><div th:text="${alert.message}">Message</div><small class="text-body-secondary" th:text="|${alert.acknowledgedCount}/${alert.recipientCount} acknowledged|">0/0 acknowledged</small></div>
+              <form method="post" th:if="${alert.status == 'ACTIVE'}" th:action="@{/rally/{rallyId}/routes/{routeId}/alerts/{alertId}/cancel(rallyId=${rally.id},routeId=${route.id},alertId=${alert.id})}"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="btn btn-sm btn-outline-secondary" type="submit">Cancel</button></form>
+            </div>
+            <div class="small mt-2"><span class="badge text-bg-light border me-1" th:each="recipient : ${alert.recipients}" th:text="|Car ${recipient.carNumber} · ${recipient.status}|">Car 1 · PENDING</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div></div></main>
 </body></html>

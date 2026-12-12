@@ -39,6 +39,7 @@ public class CompetitionScoringResolutionService {
   private final RouteTimingPlanPersistence timingPlans;
   private final RallyEntryPersistence entries;
   private final CompetitorTimeAllowanceSnapshotPersistence allowanceSnapshots;
+  private final CompetitionAlertService alerts;
 
   public CompetitionScoringResolutionService(RoutePersistence routes,
       CompetitorCheckpointResultPersistence results,
@@ -46,7 +47,8 @@ public class CompetitionScoringResolutionService {
       CompetitorCheckpointBackupEvidencePersistence backupEvidence,
       RouteCheckpointDispositionPersistence dispositions,
       RouteTimingPlanPersistence timingPlans, RallyEntryPersistence entries,
-      CompetitorTimeAllowanceSnapshotPersistence allowanceSnapshots) {
+      CompetitorTimeAllowanceSnapshotPersistence allowanceSnapshots,
+      CompetitionAlertService alerts) {
     this.routes = routes;
     this.results = results;
     this.resolutions = resolutions;
@@ -55,6 +57,7 @@ public class CompetitionScoringResolutionService {
     this.timingPlans = timingPlans;
     this.entries = entries;
     this.allowanceSnapshots = allowanceSnapshots;
+    this.alerts = alerts;
   }
 
   @Transactional
@@ -173,6 +176,7 @@ public class CompetitionScoringResolutionService {
     }
     route.setStatus(RouteStatus.COMPLETED);
     routes.save(route);
+    alerts.expireForRoute(route.getOrganizationId(), routeId);
   }
 
   /** Drops a timed control route-wide; it remains visible but is excluded from totals. */

@@ -1,18 +1,25 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:rally_lib/rally_lib.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/app_session.dart';
 import '../models/checkpoint_dto.dart';
 import '../models/route_item_display.dart';
+import '../models/route_dto.dart';
 import '../network/service_builder_http_client.dart';
 import '../providers/checkpoint_provider.dart';
 import '../providers/external_api_client.dart';
 import '../providers/route_provider.dart';
 import '../providers/tenant_discriminator_provider.dart';
 import 'settings_screen.dart';
+import 'live_view_screen.dart';
+import 'sos_alert.dart';
 import '../widgets/direction_alert_scope.dart';
 import '../widgets/plan_component.dart';
 import '../widgets/precision_drive_calibration_gate.dart';
@@ -48,6 +55,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   var _planningReady = false;
   var _initializing = false;
   String? _initializationError;
+  Timer? _sosPollTimer;
+  var _showingSos = false;
 
   @override
   void initState() {
@@ -58,6 +67,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializePlanning();
     });
+    _sosPollTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _pollForSos(),
+    );
   }
 
   bool get _hasStart => widget.session.routeItems.any(
@@ -105,6 +118,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       }
       if (!mounted) return;
       setState(() => _planningReady = true);
+      unawaited(_pollForSos());
       await _preparePrecisionDrive();
     } catch (error) {
       if (mounted) {
@@ -222,7 +236,82 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   @override
   void dispose() {
     WakelockPlus.disable();
+    _sosPollTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _pollForSos() async {
+    if (!mounted || !_planningReady || _showingSos) return;
+    final rallyId = widget.session.rally?.serverId;
+    if (rallyId == null) return;
+    try {
+      final api = ExternalApiClient.forSession(
+        accessToken: widget.accessToken,
+        session: widget.session,
+      );
+      final response = await api.get('/api/external/rally/$rallyId/sos');
+      final alerts = (jsonDecode(response.body) as List).map(
+        (value) => SosAlert.fromJson(value as Map<String, dynamic>),
+      );
+      final next = alerts.where((alert) => SosAlertSession.markShown(alert.id));
+      for (final alert in next) {
+        if (!mounted || _showingSos) return;
+        await _showSosAlert(alert);
+      }
+    } catch (_) {
+      // SOS polling is supplementary and must never interrupt route planning.
+    }
+  }
+
+  Future<void> _showSosAlert(SosAlert alert) async {
+    if (!mounted) return;
+    _showingSos = true;
+    final view = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.sos, color: Colors.red, size: 40),
+        title: Text('SOS — Car ${alert.carNumber ?? '—'}'),
+        content: Text(
+          [
+            if (alert.routeName != null) 'Route: ${alert.routeName}',
+            if (alert.driverLastName != null || alert.navigatorLastName != null)
+              '${alert.driverLastName ?? '—'} / ${alert.navigatorLastName ?? '—'}',
+            if (alert.message?.isNotEmpty == true) alert.message!,
+          ].join('\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('OK'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('View'),
+          ),
+        ],
+      ),
+    );
+    _showingSos = false;
+    if (view == true && mounted && alert.routeId != null) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LiveViewScreen(
+            session: widget.session,
+            route: RouteDto(
+              serverId: alert.routeId,
+              name: alert.routeName,
+              rallyId: widget.session.rally?.serverId,
+            ),
+            routeItems: const [],
+            accessToken: widget.accessToken,
+            initialSosId: alert.id,
+            initialCenter: LatLng(alert.latitude, alert.longitude),
+          ),
+        ),
+      );
+    }
   }
 
   void _resize(double delta, double availableExtent) {

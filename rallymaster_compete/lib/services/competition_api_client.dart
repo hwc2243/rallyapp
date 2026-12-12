@@ -370,6 +370,72 @@ class CompetitionApiClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> sosStatus({
+    required int routeId,
+    required String credential,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/sos'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+    );
+    if (response.statusCode != 200)
+      throw CompetitionApiException(response.statusCode, response.body);
+    return (jsonDecode(response.body) as List)
+        .map((value) => Map<String, dynamic>.from(value as Map))
+        .toList();
+  }
+
+  Future<void> confirmSos({
+    required int routeId,
+    required int incidentId,
+    required String credential,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/sos/$incidentId/confirm'),
+      headers: {'Authorization': 'Bearer $credential'},
+    );
+    if (response.statusCode != 204)
+      throw CompetitionApiException(response.statusCode, response.body);
+  }
+
+  Future<List<Map<String, dynamic>>> routeAlerts({
+    required int routeId,
+    required String credential,
+  }) async {
+    final response = await _client.get(
+      Uri.parse(defaultBaseUrl).resolve('/api/compete/routes/$routeId/alerts'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $credential',
+      },
+    );
+    if (response.statusCode != 200) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+    return (jsonDecode(response.body) as List)
+        .map((value) => Map<String, dynamic>.from(value as Map))
+        .toList();
+  }
+
+  Future<void> acknowledgeRouteAlert({
+    required int routeId,
+    required int alertId,
+    required String credential,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(defaultBaseUrl)
+          .resolve('/api/compete/routes/$routeId/alerts/$alertId/acknowledge'),
+      headers: {'Authorization': 'Bearer $credential'},
+    );
+    if (response.statusCode != 204) {
+      throw CompetitionApiException(response.statusCode, response.body);
+    }
+  }
+
   Future<CompetitionTelemetryUploadResult> uploadTelemetry({
     required int routeId,
     required String credential,

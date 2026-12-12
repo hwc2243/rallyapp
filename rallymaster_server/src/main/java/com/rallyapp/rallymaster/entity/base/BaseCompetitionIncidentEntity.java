@@ -70,6 +70,24 @@ public abstract class BaseCompetitionIncidentEntity extends AbstractBaseEntity
   protected LocalDateTime acknowledgedAt = null;
   
   @Column
+  protected String acknowledgementMessage = null;
+  
+  @Column
+  protected Long acknowledgedByUserId = null;
+  
+  @Column
+  protected LocalDateTime competitorConfirmedAt = null;
+  
+  @Column
+  protected LocalDateTime resolvedAt = null;
+  
+  @Column
+  protected String resolutionMessage = null;
+  
+  @Column
+  protected Long resolvedByUserId = null;
+  
+  @Column
   protected Long organizationId = null;
   
 
@@ -181,6 +199,72 @@ public abstract class BaseCompetitionIncidentEntity extends AbstractBaseEntity
   public void setAcknowledgedAt (LocalDateTime acknowledgedAt)
   {
     this.acknowledgedAt = acknowledgedAt;
+  }
+  
+
+  public String getAcknowledgementMessage ()
+  {
+    return this.acknowledgementMessage;
+  }
+  
+  public void setAcknowledgementMessage (String acknowledgementMessage)
+  {
+    this.acknowledgementMessage = acknowledgementMessage;
+  }
+  
+
+  public Long getAcknowledgedByUserId ()
+  {
+    return this.acknowledgedByUserId;
+  }
+  
+  public void setAcknowledgedByUserId (Long acknowledgedByUserId)
+  {
+    this.acknowledgedByUserId = acknowledgedByUserId;
+  }
+  
+
+  public LocalDateTime getCompetitorConfirmedAt ()
+  {
+    return this.competitorConfirmedAt;
+  }
+  
+  public void setCompetitorConfirmedAt (LocalDateTime competitorConfirmedAt)
+  {
+    this.competitorConfirmedAt = competitorConfirmedAt;
+  }
+  
+
+  public LocalDateTime getResolvedAt ()
+  {
+    return this.resolvedAt;
+  }
+  
+  public void setResolvedAt (LocalDateTime resolvedAt)
+  {
+    this.resolvedAt = resolvedAt;
+  }
+  
+
+  public String getResolutionMessage ()
+  {
+    return this.resolutionMessage;
+  }
+  
+  public void setResolutionMessage (String resolutionMessage)
+  {
+    this.resolutionMessage = resolutionMessage;
+  }
+  
+
+  public Long getResolvedByUserId ()
+  {
+    return this.resolvedByUserId;
+  }
+  
+  public void setResolvedByUserId (Long resolvedByUserId)
+  {
+    this.resolvedByUserId = resolvedByUserId;
   }
   
 

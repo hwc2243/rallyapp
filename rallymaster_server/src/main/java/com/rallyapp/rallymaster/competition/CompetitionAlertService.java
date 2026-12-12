@@ -1,0 +1,173 @@
+package com.rallyapp.rallymaster.competition;
+
+import com.rallyapp.rallymaster.api.external.CompetitionAlertCreateRequest;
+import com.rallyapp.rallymaster.api.external.CompetitionAlertOrganizerResponse;
+import com.rallyapp.rallymaster.api.external.CompetitionAlertRecipientResponse;
+import com.rallyapp.rallymaster.api.compete.CompetitionAlertDeviceResponse;
+import com.rallyapp.rallymaster.entity.CompetitionAlertEntity;
+import com.rallyapp.rallymaster.entity.CompetitionAlertRecipientEntity;
+import com.rallyapp.rallymaster.entity.OrganizationMembershipEntity;
+import com.rallyapp.rallymaster.entity.RallyEntryEntity;
+import com.rallyapp.rallymaster.model.CompetitionAlertAlertType;
+import com.rallyapp.rallymaster.model.CompetitionAlertRecipientStatus;
+import com.rallyapp.rallymaster.model.CompetitionAlertStatus;
+import com.rallyapp.rallymaster.model.OrganizationMembershipRole;
+import com.rallyapp.rallymaster.persistence.CompetitionAlertPersistence;
+import com.rallyapp.rallymaster.persistence.CompetitionAlertRecipientPersistence;
+import com.rallyapp.rallymaster.persistence.OrganizationMembershipPersistence;
+import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
+import com.rallyapp.rallymaster.persistence.RoutePersistence;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Durable, targeted operational alerts for competitors on a route. */
+@Service
+public class CompetitionAlertService {
+  private final CompetitionDeviceCredentialAuthority credentials;
+  private final CompetitionAlertPersistence alerts;
+  private final CompetitionAlertRecipientPersistence recipients;
+  private final RallyEntryPersistence entries;
+  private final RoutePersistence routes;
+  private final OrganizationMembershipPersistence memberships;
+
+  public CompetitionAlertService(CompetitionDeviceCredentialAuthority credentials,
+      CompetitionAlertPersistence alerts, CompetitionAlertRecipientPersistence recipients,
+      RallyEntryPersistence entries, RoutePersistence routes,
+      OrganizationMembershipPersistence memberships) {
+    this.credentials = credentials;
+    this.alerts = alerts;
+    this.recipients = recipients;
+    this.entries = entries;
+    this.routes = routes;
+    this.memberships = memberships;
+  }
+
+  @Transactional
+  public CompetitionAlertOrganizerResponse create(Long organizationId, Long userId, Long routeId,
+      CompetitionAlertCreateRequest request) {
+    requireOrganizerRole(organizationId, userId);
+    if (request == null) throw new IllegalArgumentException("Alert type and message are required.");
+    CompetitionAlertAlertType type;
+    try { type = CompetitionAlertAlertType.valueOf(request.alertType()); }
+    catch (RuntimeException ex) { throw new IllegalArgumentException("Choose a valid alert type."); }
+    String message = requiredMessage(request.message());
+    var route = routes.findById(routeId).orElseThrow(() -> new IllegalArgumentException("Route was not found."));
+    if (!organizationId.equals(route.getOrganizationId())) throw new SecurityException("Route is outside the selected organization.");
+    List<RallyEntryEntity> available = entries.findByOrganizationIdAndRoute_Id(organizationId, routeId);
+    Set<Long> requested = request.rallyEntryIds() == null ? Set.of()
+        : new LinkedHashSet<>(request.rallyEntryIds());
+    List<RallyEntryEntity> targets = requested.isEmpty() ? available : available.stream()
+        .filter(entry -> requested.contains(entry.getId())).toList();
+    if (targets.isEmpty() || (!requested.isEmpty() && targets.size() != requested.size())) {
+      throw new IllegalArgumentException("Select one or more registered competitors.");
+    }
+    CompetitionAlertEntity alert = new CompetitionAlertEntity();
+    alert.setOrganizationId(organizationId); alert.setRoute(route); alert.setAlertType(type);
+    alert.setStatus(CompetitionAlertStatus.ACTIVE); alert.setMessage(message);
+    alert.setCreatedAt(now()); alert.setCreatedByUserId(userId); alert = alerts.save(alert);
+    for (RallyEntryEntity entry : targets) {
+      CompetitionAlertRecipientEntity recipient = new CompetitionAlertRecipientEntity();
+      recipient.setOrganizationId(organizationId); recipient.setAlert(alert); recipient.setRallyEntry(entry);
+      recipient.setStatus(CompetitionAlertRecipientStatus.PENDING); recipients.save(recipient);
+    }
+    return organizerResponse(alert);
+  }
+
+  @Transactional(readOnly = true)
+  public List<CompetitionAlertOrganizerResponse> organizerAlerts(Long organizationId, Long routeId) {
+    return alerts.findByOrganizationIdAndRoute_Id(organizationId, routeId).stream()
+        .map(this::organizerResponse).toList();
+  }
+
+  @Transactional
+  public boolean cancel(Long organizationId, Long userId, Long routeId, Long alertId) {
+    requireOrganizerRole(organizationId, userId);
+    CompetitionAlertEntity alert = alerts.findById(alertId).orElse(null);
+    if (alert == null || !organizationId.equals(alert.getOrganizationId()) || alert.getRoute() == null
+        || !routeId.equals(alert.getRoute().getId())) return false;
+    if (alert.getStatus() == CompetitionAlertStatus.ACTIVE) {
+      alert.setStatus(CompetitionAlertStatus.CANCELLED); alert.setCancelledAt(now());
+      alert.setCancelledByUserId(userId); alerts.save(alert);
+    }
+    return true;
+  }
+
+  @Transactional
+  public List<CompetitionAlertDeviceResponse> forDevice(Long routeId, String authorization) {
+    RallyEntryEntity entry = credentials.authorize(authorization, routeId, true);
+    return alerts.findByOrganizationIdAndRoute_Id(entry.getOrganizationId(), routeId).stream()
+        .filter(alert -> alert.getStatus() == CompetitionAlertStatus.ACTIVE)
+        .map(alert -> recipients.findFirstByOrganizationIdAndAlertIdAndRallyEntryId(
+            entry.getOrganizationId(), alert.getId(), entry.getId()))
+        .filter(recipient -> recipient != null)
+        .map(recipient -> {
+          if (recipient.getDeliveredAt() == null) { recipient.setDeliveredAt(now()); recipients.save(recipient); }
+          CompetitionAlertEntity alert = recipient.getAlert();
+          return new CompetitionAlertDeviceResponse(alert.getId(), alert.getAlertType().name(),
+              alert.getMessage(), epoch(alert.getCreatedAt()),
+              alert.getAlertType() != CompetitionAlertAlertType.INFORMATION,
+              epoch(recipient.getAcknowledgedAt()));
+        }).toList();
+  }
+
+  @Transactional
+  public boolean acknowledge(Long routeId, String authorization, Long alertId) {
+    RallyEntryEntity entry = credentials.authorize(authorization, routeId, true);
+    CompetitionAlertRecipientEntity recipient = recipients
+        .findFirstByOrganizationIdAndAlertIdAndRallyEntryId(entry.getOrganizationId(), alertId, entry.getId());
+    if (recipient == null || recipient.getAlert() == null
+        || recipient.getAlert().getStatus() != CompetitionAlertStatus.ACTIVE) return false;
+    if (recipient.getAlert().getAlertType() == CompetitionAlertAlertType.INFORMATION) return true;
+    if (recipient.getAcknowledgedAt() == null) {
+      recipient.setStatus(CompetitionAlertRecipientStatus.ACKNOWLEDGED);
+      recipient.setAcknowledgedAt(now()); recipients.save(recipient);
+    }
+    return true;
+  }
+
+  @Transactional
+  public void expireForRoute(Long organizationId, Long routeId) {
+    alerts.findByOrganizationIdAndRoute_Id(organizationId, routeId).stream()
+        .filter(alert -> alert.getStatus() == CompetitionAlertStatus.ACTIVE)
+        .forEach(alert -> { alert.setStatus(CompetitionAlertStatus.EXPIRED); alerts.save(alert); });
+  }
+
+  private CompetitionAlertOrganizerResponse organizerResponse(CompetitionAlertEntity alert) {
+    List<CompetitionAlertRecipientResponse> values = recipients
+        .findByOrganizationIdAndAlert_Id(alert.getOrganizationId(), alert.getId()).stream()
+        .map(value -> recipientResponse(value)).toList();
+    return new CompetitionAlertOrganizerResponse(alert.getId(), alert.getAlertType().name(),
+        alert.getStatus().name(), alert.getMessage(), epoch(alert.getCreatedAt()), values.size(),
+        (int) values.stream().filter(value -> "ACKNOWLEDGED".equals(value.status())).count(), values);
+  }
+
+  private CompetitionAlertRecipientResponse recipientResponse(CompetitionAlertRecipientEntity value) {
+    RallyEntryEntity entry = value.getRallyEntry();
+    return new CompetitionAlertRecipientResponse(entry == null ? null : entry.getId(),
+        entry == null ? null : entry.getCarNumber(), entry == null ? null : entry.getDriverLastName(),
+        entry == null ? null : entry.getNavigatorLastName(), value.getStatus().name(),
+        epoch(value.getDeliveredAt()), epoch(value.getAcknowledgedAt()));
+  }
+
+  private void requireOrganizerRole(Long organizationId, Long userId) {
+    OrganizationMembershipEntity membership = organizationId == null || userId == null ? null
+        : memberships.findFirstByOrganizationIdAndUserId(organizationId, userId);
+    if (membership == null || (membership.getRole() != OrganizationMembershipRole.ADMIN
+        && membership.getRole() != OrganizationMembershipRole.RALLYMASTER)) {
+      throw new SecurityException("Only an administrator or RallyMaster can manage route alerts.");
+    }
+  }
+
+  private static String requiredMessage(String value) {
+    if (value == null || value.trim().isEmpty()) throw new IllegalArgumentException("An alert message is required.");
+    return value.trim().substring(0, Math.min(value.trim().length(), 500));
+  }
+  private static LocalDateTime now() { return LocalDateTime.now(ZoneOffset.UTC); }
+  private static Long epoch(LocalDateTime value) { return value == null ? null : value.toInstant(ZoneOffset.UTC).toEpochMilli(); }
+}

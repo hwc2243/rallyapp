@@ -421,6 +421,12 @@
 		<attribute name="latitude" type="double" />
 		<attribute name="longitude" type="double" />
 		<attribute name="acknowledgedAt" type="datetime" />
+		<attribute name="acknowledgementMessage" type="string" />
+		<attribute name="acknowledgedByUserId" type="long" />
+		<attribute name="competitorConfirmedAt" type="datetime" />
+		<attribute name="resolvedAt" type="datetime" />
+		<attribute name="resolutionMessage" type="string" />
+		<attribute name="resolvedByUserId" type="long" />
 
 		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one"
 			api-reference="none" />
@@ -430,6 +436,44 @@
 		<finder unique="true">
 			<finder-attribute name="rallyEntry" />
 			<finder-attribute name="incidentId" />
+		</finder>
+	</entity>
+
+	<!-- Organizer-created operational message for the teams on one route. -->
+	<entity name="competitionAlert" db-name="competition_alert" multitenant="true">
+		<attribute name="alertType" type="enum"
+			enum-values="INFORMATION,WARNING,EMERGENCY" />
+		<attribute name="status" type="enum" enum-values="ACTIVE,CANCELLED,EXPIRED" />
+		<attribute name="message" type="string" />
+		<attribute name="createdAt" type="datetime" />
+		<attribute name="createdByUserId" type="long" />
+		<attribute name="cancelledAt" type="datetime" />
+		<attribute name="cancelledByUserId" type="long" />
+
+		<related name="route" entity="route" relationship="many_to_one"
+			api-reference="none" />
+		<related name="recipients" entity="competitionAlertRecipient"
+			relationship="one_to_many" collection="list" mapped-by="alert"
+			api-reference="none" />
+
+	</entity>
+
+	<!-- Per-team alert state. Delivery is first recorded when the primary device
+		polls; warnings and emergencies additionally require acknowledgement. -->
+	<entity name="competitionAlertRecipient" db-name="competition_alert_recipient"
+		multitenant="true">
+		<attribute name="status" type="enum" enum-values="PENDING,ACKNOWLEDGED" />
+		<attribute name="deliveredAt" type="datetime" />
+		<attribute name="acknowledgedAt" type="datetime" />
+
+		<related name="alert" entity="competitionAlert" relationship="many_to_one"
+			api-reference="none" />
+		<related name="rallyEntry" entity="rallyEntry" relationship="many_to_one"
+			api-reference="none" />
+
+		<finder unique="true">
+			<finder-attribute name="alert" />
+			<finder-attribute name="rallyEntry" />
 		</finder>
 	</entity>
 

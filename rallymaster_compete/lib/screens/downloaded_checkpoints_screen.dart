@@ -80,6 +80,9 @@ class _DownloadedCheckpointsScreenState
   Timer? _rallyClockTimer;
   Timer? _submissionRetryTimer;
   DateTime? _lastLiveLocationReport;
+  final Set<String> _seenSosResponses = <String>{};
+  final Set<int> _seenInformationAlertIds = <int>{};
+  final Set<int> _showingRequiredAlertIds = <int>{};
   Position? _lastPosition;
   final _completedCheckpointController = ScrollController();
   List<CompetitionCheckpoint>? _checkpoints;
@@ -132,7 +135,11 @@ class _DownloadedCheckpointsScreenState
       _submissionRetryTimer = Timer.periodic(const Duration(seconds: 15), (_) {
         unawaited(_submitPendingResults());
         unawaited(_submitPendingSos());
+        unawaited(_pollSosStatus());
+        unawaited(_pollRouteAlerts());
       });
+      unawaited(_pollSosStatus());
+      unawaited(_pollRouteAlerts());
     }
     unawaited(_loadPendingSos());
     _restoreOrDownload();
@@ -453,6 +460,125 @@ class _DownloadedCheckpointsScreenState
     if (!mounted) return;
     setState(() => _pendingSos = remaining);
     await _sosQueue.save(widget.route.id, _runId, remaining);
+  }
+
+  Future<void> _pollSosStatus() async {
+    if (_isBackupDevice || !mounted) return;
+    final credential = await CompetitionDeviceCredentialStore.read();
+    if (credential == null) return;
+    try {
+      final values = await _apiClient.sosStatus(
+        routeId: widget.route.id,
+        credential: credential,
+      );
+      for (final value in values) {
+        final id = (value['incidentId'] as num).toInt();
+        final status = value['status'] as String?;
+        final alreadyConfirmed =
+            value['competitorConfirmedAtEpochMillis'] != null;
+        if ((status != 'ACKNOWLEDGED' && status != 'RESOLVED') ||
+            alreadyConfirmed ||
+            _seenSosResponses.contains('$id:$status') ||
+            !mounted) {
+          continue;
+        }
+        final resolved = status == 'RESOLVED';
+        final message =
+            (resolved
+                    ? value['resolutionMessage']
+                    : value['acknowledgementMessage'])
+                as String?;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(resolved ? 'SOS resolved' : 'SOS acknowledged'),
+            content: Text(
+              message?.isNotEmpty == true
+                  ? message!
+                  : resolved
+                  ? 'The RallyMaster has resolved your SOS request.'
+                  : 'The RallyMaster has acknowledged your SOS request.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Confirm'),
+              ),
+            ],
+          ),
+        );
+        await _apiClient.confirmSos(
+          routeId: widget.route.id,
+          incidentId: id,
+          credential: credential,
+        );
+        _seenSosResponses.add('$id:$status');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pollRouteAlerts() async {
+    if (_isBackupDevice || !mounted) return;
+    final credential = await CompetitionDeviceCredentialStore.read();
+    if (credential == null) return;
+    try {
+      final values = await _apiClient.routeAlerts(
+        routeId: widget.route.id,
+        credential: credential,
+      );
+      for (final value in values) {
+        final id = (value['id'] as num?)?.toInt();
+        if (id == null || !mounted) continue;
+        final type = value['alertType'] as String? ?? 'INFORMATION';
+        final required = value['acknowledgementRequired'] == true;
+        final acknowledged = value['acknowledgedAtEpochMillis'] != null;
+        final message = value['message'] as String? ?? 'Route alert';
+        if (!required) {
+          if (_seenInformationAlertIds.add(id)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('$type: $message'),
+                duration: const Duration(seconds: 8),
+              ),
+            );
+          }
+          continue;
+        }
+        if (acknowledged || !_showingRequiredAlertIds.add(id)) continue;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            icon: Icon(
+              type == 'EMERGENCY' ? Icons.warning_amber_rounded : Icons.warning,
+              color: type == 'EMERGENCY' ? Colors.red : Colors.orange,
+            ),
+            title: Text(
+              type == 'EMERGENCY' ? 'Emergency alert' : 'Route warning',
+            ),
+            content: Text(message),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Acknowledge'),
+              ),
+            ],
+          ),
+        );
+        try {
+          await _apiClient.acknowledgeRouteAlert(
+            routeId: widget.route.id,
+            alertId: id,
+            credential: credential,
+          );
+        } catch (_) {
+          _showingRequiredAlertIds.remove(id);
+        }
+      }
+    } catch (_) {
+      // Polling will retry during the next normal submission interval.
+    }
   }
 
   Future<void> _reportLiveLocation(Position position) async {

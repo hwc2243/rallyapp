@@ -10,12 +10,16 @@ import com.rallyapp.rallymaster.model.RouteItemItemType;
 import com.rallyapp.rallymaster.model.RouteStatus;
 import com.rallyapp.rallymaster.model.RouteInstructionInstructionType;
 import com.rallyapp.rallymaster.competition.CompetitionAuthenticationService;
+import com.rallyapp.rallymaster.competition.CompetitionIncidentService;
+import com.rallyapp.rallymaster.competition.CompetitionAlertService;
+import com.rallyapp.rallymaster.api.external.CompetitionAlertCreateRequest;
 import com.rallyapp.rallymaster.competition.CompetitionResultsViewService;
 import com.rallyapp.rallymaster.competition.CompetitionScoringResolutionService;
 import com.rallyapp.rallymaster.competition.CompetitionScoreboardService;
 import com.rallyapp.rallymaster.entity.RouteTimingPlanEntity;
 import com.rallyapp.rallymaster.persistence.RallyConfigurationPersistence;
 import com.rallyapp.rallymaster.persistence.RouteTimingPlanPersistence;
+import com.rallyapp.rallymaster.persistence.RallyEntryPersistence;
 import com.rallyapp.rallymaster.service.CheckpointService;
 import com.rallyapp.rallymaster.service.RallyService;
 import com.rallyapp.rallymaster.service.RouteInstructionService;
@@ -26,6 +30,7 @@ import com.rallyapp.rallymaster.spring.SessionContext;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.ArrayList;
+import java.util.List;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -58,6 +63,9 @@ public class RouteController {
   private final CompetitionResultsViewService competitionResultsViewService;
   private final CompetitionScoringResolutionService competitionScoringResolutionService;
   private final CompetitionScoreboardService competitionScoreboardService;
+  private final CompetitionIncidentService competitionIncidentService;
+  private final CompetitionAlertService competitionAlertService;
+  private final RallyEntryPersistence rallyEntryPersistence;
 
   public RouteController(
       RallyService rallyService,
@@ -70,7 +78,10 @@ public class RouteController {
       CompetitionAuthenticationService competitionAuthenticationService,
       CompetitionResultsViewService competitionResultsViewService,
       CompetitionScoringResolutionService competitionScoringResolutionService,
-      CompetitionScoreboardService competitionScoreboardService) {
+      CompetitionScoreboardService competitionScoreboardService,
+      CompetitionIncidentService competitionIncidentService,
+      CompetitionAlertService competitionAlertService,
+      RallyEntryPersistence rallyEntryPersistence) {
     this.rallyService = rallyService;
     this.routeService = routeService;
     this.routeInstructionService = routeInstructionService;
@@ -82,6 +93,9 @@ public class RouteController {
     this.competitionResultsViewService = competitionResultsViewService;
     this.competitionScoringResolutionService = competitionScoringResolutionService;
     this.competitionScoreboardService = competitionScoreboardService;
+    this.competitionIncidentService = competitionIncidentService;
+    this.competitionAlertService = competitionAlertService;
+    this.rallyEntryPersistence = rallyEntryPersistence;
   }
 
   @GetMapping
@@ -343,7 +357,77 @@ public class RouteController {
     model.put("route", route);
     model.put("hasTimingPlan", hasTimingPlan(route));
     model.put("eventPasswordConfigured", competitionAuthenticationService.hasEventPassword(rallyId));
+    model.put("incidents", competitionIncidentService.incidentsForRoute(
+        currentOrganizationId(), routeId));
+    model.put("alerts", competitionAlertService.organizerAlerts(currentOrganizationId(), routeId));
+    model.put("alertRecipients", rallyEntryPersistence.findByOrganizationIdAndRoute_Id(
+        currentOrganizationId(), routeId));
     return "route/actions";
+  }
+
+  @PostMapping("/{routeId}/alerts")
+  public String createAlert(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @RequestParam String alertType, @RequestParam String message,
+      @RequestParam String targetAudience,
+      @RequestParam(required = false) List<Long> rallyEntryIds,
+      RedirectAttributes redirect) throws ServiceException {
+    try {
+      var user = SessionContext.getCurrentUser();
+      competitionAlertService.create(currentOrganizationId(), user == null ? null : user.getId(), routeId,
+          new CompetitionAlertCreateRequest(alertType, message,
+              "ALL".equals(targetAudience) ? List.of() : rallyEntryIds));
+      redirect.addFlashAttribute("success", "Route alert sent.");
+    } catch (SecurityException | IllegalArgumentException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return redirectToActions(rallyId, routeId);
+  }
+
+  @PostMapping("/{routeId}/alerts/{alertId}/cancel")
+  public String cancelAlert(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long alertId, RedirectAttributes redirect) throws ServiceException {
+    try {
+      var user = SessionContext.getCurrentUser();
+      boolean cancelled = competitionAlertService.cancel(currentOrganizationId(),
+          user == null ? null : user.getId(), routeId, alertId);
+      redirect.addFlashAttribute(cancelled ? "success" : "error",
+          cancelled ? "Route alert cancelled." : "Route alert was not found.");
+    } catch (SecurityException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return redirectToActions(rallyId, routeId);
+  }
+
+  @PostMapping("/{routeId}/incidents/{incidentId}/acknowledge")
+  public String acknowledgeIncident(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long incidentId, RedirectAttributes redirect) throws ServiceException {
+    try {
+      var user = SessionContext.getCurrentUser();
+      boolean acknowledged = competitionIncidentService.acknowledge(currentOrganizationId(),
+          user == null ? null : user.getId(), user == null ? null : user.getFirstName(),
+          user == null ? null : user.getLastName(), routeId, incidentId);
+      redirect.addFlashAttribute(acknowledged ? "success" : "error",
+          acknowledged ? "SOS acknowledged." : "SOS incident was not found.");
+    } catch (SecurityException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return redirectToActions(rallyId, routeId);
+  }
+
+  @PostMapping("/{routeId}/incidents/{incidentId}/resolve")
+  public String resolveIncident(@PathVariable Long rallyId, @PathVariable Long routeId,
+      @PathVariable Long incidentId, @RequestParam String resolutionMessage,
+      RedirectAttributes redirect) throws ServiceException {
+    try {
+      var user = SessionContext.getCurrentUser();
+      boolean resolved = competitionIncidentService.resolve(currentOrganizationId(),
+          user == null ? null : user.getId(), routeId, incidentId, resolutionMessage);
+      redirect.addFlashAttribute(resolved ? "success" : "error",
+          resolved ? "SOS resolved; the competitor must confirm the response." : "SOS incident was not found.");
+    } catch (SecurityException | IllegalArgumentException | IllegalStateException ex) {
+      redirect.addFlashAttribute("error", ex.getMessage());
+    }
+    return redirectToActions(rallyId, routeId);
   }
 
   /** Editable planner table; map planning remains exclusive to the mobile app. */

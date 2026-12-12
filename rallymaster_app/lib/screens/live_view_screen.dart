@@ -17,11 +17,15 @@ class LiveViewScreen extends StatefulWidget {
     required this.route,
     required this.routeItems,
     required this.accessToken,
+    this.initialSosId,
+    this.initialCenter,
   });
   final AppSession session;
   final RouteDto route;
   final Future<String> Function() accessToken;
   final List<RouteItemDisplay> routeItems;
+  final int? initialSosId;
+  final LatLng? initialCenter;
   @override
   State<LiveViewScreen> createState() => _LiveViewScreenState();
 }
@@ -33,6 +37,7 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
   String? _error;
   int? _selected;
   var _fittedRoute = false;
+  var _initialSosFocused = false;
   @override
   void initState() {
     super.initState();
@@ -64,6 +69,7 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
           _cars = cars;
           _error = null;
         });
+        _focusInitialSos();
         _fitRoute();
       }
     } catch (_) {
@@ -74,6 +80,18 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
   void _select(_LiveCar car) {
     setState(() => _selected = car.carNumber);
     _map.move(LatLng(car.latitude!, car.longitude!), 16);
+  }
+
+  void _focusInitialSos() {
+    final sosId = widget.initialSosId;
+    if (sosId == null || _initialSosFocused) return;
+    _initialSosFocused = true;
+    final car = _cars.where((value) => value.activeSosId == sosId).firstOrNull;
+    if (car != null) {
+      _select(car);
+    } else if (widget.initialCenter != null) {
+      _map.move(widget.initialCenter!, 16);
+    }
   }
 
   Future<void> _acknowledgeSos(_LiveCar car) async {
@@ -94,6 +112,56 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Unable to acknowledge SOS.')),
         );
+    }
+  }
+
+  Future<void> _resolveSos(_LiveCar car) async {
+    final routeId = widget.route.serverId;
+    final incidentId = car.activeSosId;
+    if (routeId == null || incidentId == null) return;
+    final controller = TextEditingController();
+    final note = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Resolve SOS'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 500,
+          decoration: const InputDecoration(
+            labelText: 'Resolution note',
+            hintText: 'Describe the assistance or outcome',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Resolve'),
+          ),
+        ],
+      ),
+    );
+    if (note == null || note.trim().isEmpty) return;
+    try {
+      final api = ExternalApiClient.forSession(
+        accessToken: widget.accessToken,
+        session: widget.session,
+      );
+      await api.post(
+        '/api/external/route/$routeId/incidents/$incidentId/resolve',
+        body: {'message': note.trim()},
+      );
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Unable to resolve SOS.')));
+      }
     }
   }
 
@@ -159,7 +227,7 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
                                       : Icons.sos,
                                   color: c.activeSosId == null
                                       ? Colors.blue
-                                      : Colors.red,
+                                      : _sosColor(c.sosStatus),
                                   size: 34,
                                 ),
                                 Container(
@@ -200,13 +268,15 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
                               c.activeSosId == null
                                   ? Icons.directions_car
                                   : Icons.sos,
-                              color: c.activeSosId == null ? null : Colors.red,
+                              color: c.activeSosId == null
+                                  ? null
+                                  : _sosColor(c.sosStatus),
                             ),
                             title: Text(
                               'Car ${c.carNumber} · ${c.driverLastName ?? ''} / ${c.navigatorLastName ?? ''}',
                             ),
                             subtitle: Text(
-                              '${c.activeSosId == null ? '' : 'SOS ACTIVE · '}${_fresh(c.recordedAt)} · ${c.speed?.toStringAsFixed(1) ?? '—'} speed · ±${c.accuracy?.toStringAsFixed(0) ?? '—'} m',
+                              '${c.activeSosId == null ? '' : 'SOS ${c.sosStatus ?? 'ACTIVE'} · '}${_fresh(c.recordedAt)} · ${c.speed?.toStringAsFixed(1) ?? '—'} speed · ±${c.accuracy?.toStringAsFixed(0) ?? '—'} m',
                             ),
                           ),
                         )
@@ -234,12 +304,16 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
                       ),
                       if (selected.activeSosId != null)
                         Card(
-                          color: Colors.red.shade50,
+                          color: _sosColor(selected.sosStatus)
+                              .withValues(alpha: .12),
                           child: Padding(
                             padding: const EdgeInsets.all(8),
                             child: Row(
                               children: [
-                                const Icon(Icons.sos, color: Colors.red),
+                                Icon(
+                                  Icons.sos,
+                                  color: _sosColor(selected.sosStatus),
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -250,8 +324,15 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: () => _acknowledgeSos(selected),
-                                  child: const Text('Acknowledge'),
+                                  onPressed:
+                                      selected.sosStatus == 'ACKNOWLEDGED'
+                                      ? () => _resolveSos(selected)
+                                      : () => _acknowledgeSos(selected),
+                                  child: Text(
+                                    selected.sosStatus == 'ACKNOWLEDGED'
+                                        ? 'Resolve'
+                                        : 'Acknowledge',
+                                  ),
                                 ),
                               ],
                             ),
@@ -272,6 +353,9 @@ class _LiveViewScreenState extends State<LiveViewScreen> {
   String _fresh(DateTime? time) => time == null
       ? 'No update'
       : '${DateTime.now().difference(time).inSeconds}s ago';
+
+  Color _sosColor(String? status) =>
+      status == 'ACKNOWLEDGED' ? Colors.orange.shade800 : Colors.red;
 }
 
 class _LiveCar {
@@ -291,12 +375,14 @@ class _LiveCar {
     this.completedCheckpoints = const [],
     this.activeSosId,
     this.activeSosMessage,
+    this.sosStatus,
   });
   final int? carNumber, activeSosId;
   final String? driverLastName,
       navigatorLastName,
       latestStatus,
       activeSosMessage;
+  final String? sosStatus;
   final DateTime? recordedAt;
   final double? latitude, longitude, heading, speed, accuracy;
   final int provisionalScore, officialScore;
@@ -324,6 +410,7 @@ class _LiveCar {
           .cast<String>(),
       activeSosId: (m['activeSosId'] as num?)?.toInt(),
       activeSosMessage: m['activeSosMessage'],
+      sosStatus: m['sosStatus'],
     );
   }
 }
