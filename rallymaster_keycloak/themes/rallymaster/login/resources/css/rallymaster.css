@@ -1,0 +1,190 @@
+/* RallyMaster login theme — shared navy/orange identity from the web app. */
+:root {
+  --rm-navy: #071b2d;
+  --rm-orange: #dd5a16;
+  --rm-orange-hover: #bd4610;
+  --rm-canvas: #f4f7fa;
+  --rm-ink: #182c3d;
+  --rm-border: #dce5ec;
+
+  /* Keycloak's legacy login pages use PatternFly global primary tokens. */
+  --pf-global--primary-color--100: var(--rm-orange);
+  --pf-global--primary-color--200: var(--rm-orange-hover);
+  --pf-global--active-color--100: var(--rm-orange);
+  --pf-global--active-color--200: var(--rm-orange-hover);
+}
+
+body,
+.login-pf {
+  background:
+    radial-gradient(circle at 85% 10%, rgba(221, 90, 22, .16), transparent 25rem),
+    linear-gradient(145deg, #fff 0%, var(--rm-canvas) 68%, #e8f0f6 100%);
+  color: var(--rm-ink);
+}
+
+/* Used by both the legacy and current Keycloak login templates. */
+#kc-header-wrapper {
+  box-sizing: border-box;
+  min-height: 96px;
+  margin-bottom: 1rem;
+  padding: 0;
+  background: url('../img/rallymaster-mark-256.png') center / 80px no-repeat;
+  color: transparent !important;
+  font-size: 0 !important;
+  text-shadow: none !important;
+}
+
+.login-pf-page .card-pf,
+.pf-v5-c-login__main {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  border: 1px solid var(--rm-border);
+  border-top: 3px solid var(--rm-orange);
+  border-radius: .75rem;
+  box-shadow: 0 .4rem 1.25rem rgba(7, 27, 45, .12);
+}
+
+/* Keycloak's modern login layout owns the outer grid width. */
+.pf-v5-c-login__main {
+  max-width: 30rem;
+}
+
+@media (max-width: 34rem) {
+  .login-pf-page .card-pf,
+  .pf-v5-c-login__main {
+    width: calc(100% - 2rem);
+  }
+}
+
+#kc-page-title,
+.pf-v5-c-title,
+.login-pf-page .card-pf-title {
+  color: var(--rm-navy);
+  font-weight: 700;
+}
+
+#kc-login,
+.rm-primary-button,
+.btn-primary,
+#kc-register,
+.kcButtonPrimaryClass,
+#kc-form-buttons input[type='submit'],
+#kc-register-form input[type='submit'],
+button[type='submit'],
+input[type='submit'],
+.pf-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-primary,
+.pf-v6-c-button.pf-m-primary {
+  --pf-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-c-button--m-primary--BorderColor: var(--rm-orange);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-v5-c-button--m-primary--BorderColor: var(--rm-orange);
+  --pf-v6-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-v6-c-button--m-primary--BorderColor: var(--rm-orange);
+  --pf-c-button--m-primary--hover--BackgroundColor: var(--rm-orange-hover);
+  --pf-c-button--m-primary--focus--BackgroundColor: var(--rm-orange-hover);
+  --pf-c-button--m-primary--active--BackgroundColor: var(--rm-orange-hover);
+  background-color: #dd5a16 !important;
+  background: #dd5a16 !important;
+  background-image: none !important;
+  border-color: #dd5a16 !important;
+  color: #fff !important;
+}
+
+#kc-login:hover,
+#kc-login:focus,
+.rm-primary-button:hover,
+.rm-primary-button:focus,
+.btn-primary:hover,
+.btn-primary:focus,
+#kc-register:hover,
+#kc-register:focus,
+.kcButtonPrimaryClass:hover,
+.kcButtonPrimaryClass:focus,
+#kc-form-buttons input[type='submit']:hover,
+#kc-form-buttons input[type='submit']:focus,
+#kc-register-form input[type='submit']:hover,
+#kc-register-form input[type='submit']:focus,
+button[type='submit']:hover,
+button[type='submit']:focus,
+input[type='submit']:hover,
+input[type='submit']:focus,
+.pf-c-button.pf-m-primary:hover,
+.pf-c-button.pf-m-primary:focus,
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus,
+.pf-v6-c-button.pf-m-primary:hover,
+.pf-v6-c-button.pf-m-primary:focus {
+  --pf-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  --pf-v6-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  background-color: #bd4610 !important;
+  background: #bd4610 !important;
+  background-image: none !important;
+  border-color: #bd4610 !important;
+}
+
+a,
+.pf-v5-c-login__main a {
+  color: var(--rm-orange-hover);
+}
+
+/* Registration starts as a link on Keycloak's sign-in form. */
+#kc-registration a,
+#kc-registration-container a,
+#kc-info a,
+.login-pf-signup a {
+  color: var(--rm-orange) !important;
+  font-weight: 600;
+}
+
+#kc-registration a:hover,
+#kc-registration a:focus,
+#kc-registration-container a:hover,
+#kc-registration-container a:focus,
+#kc-info a:hover,
+#kc-info a:focus,
+.login-pf-signup a:hover,
+.login-pf-signup a:focus {
+  color: var(--rm-orange-hover) !important;
+}
+
+input:focus,
+.pf-v5-c-form-control:focus {
+  border-color: #e7824b;
+  box-shadow: 0 0 0 .2rem rgba(221, 90, 22, .16);
+}
+
+/*
+ * The legacy login theme renders submit controls as native input elements.
+ * Safari may otherwise retain the native/PatternFly primary appearance even
+ * when the generic primary tokens are overridden above.
+ */
+input#kc-login.rm-primary-button,
+input#kc-register.rm-primary-button,
+#kc-form-buttons > input[type='submit'].rm-primary-button,
+#kc-register-form > input[type='submit'].rm-primary-button,
+#kc-reset-password-form input[type='submit'].rm-primary-button {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background: #dd5a16 !important;
+  background-color: #dd5a16 !important;
+  border: 1px solid #dd5a16 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+input#kc-login.rm-primary-button:hover,
+input#kc-login.rm-primary-button:focus,
+input#kc-register.rm-primary-button:hover,
+input#kc-register.rm-primary-button:focus,
+#kc-form-buttons > input[type='submit'].rm-primary-button:hover,
+#kc-form-buttons > input[type='submit'].rm-primary-button:focus,
+#kc-register-form > input[type='submit'].rm-primary-button:hover,
+#kc-register-form > input[type='submit'].rm-primary-button:focus,
+#kc-reset-password-form input[type='submit'].rm-primary-button:hover,
+#kc-reset-password-form input[type='submit'].rm-primary-button:focus {
+  background: #bd4610 !important;
+  background-color: #bd4610 !important;
+  border-color: #bd4610 !important;
+}

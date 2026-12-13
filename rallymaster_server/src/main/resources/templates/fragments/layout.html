@@ -9,7 +9,10 @@
 
   <nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark rm-navbar shadow-sm">
     <div class="container">
-      <a class="navbar-brand fw-semibold" th:href="@{/rally/list}">RallyMaster</a>
+      <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" th:href="@{/rally/list}">
+        <img class="rm-brand-mark" th:src="@{/images/rallymaster-mark-128.png}" alt="">
+        <span>RallyMaster</span>
+      </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
               aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>

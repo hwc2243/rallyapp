@@ -1,0 +1,81 @@
+/* RallyMaster Keycloak Account Console theme. */
+:root {
+  --rm-navy: #071b2d;
+  --rm-orange: #dd5a16;
+  --rm-orange-hover: #bd4610;
+  --rm-canvas: #f4f7fa;
+  --rm-ink: #182c3d;
+  --rm-border: #dce5ec;
+  --pf-global--primary-color--100: var(--rm-orange);
+  --pf-global--primary-color--200: var(--rm-orange-hover);
+  --pf-global--active-color--100: var(--rm-orange);
+  --pf-global--active-color--200: var(--rm-orange-hover);
+}
+
+body {
+  background:
+    radial-gradient(circle at 85% 10%, rgba(221, 90, 22, .14), transparent 25rem),
+    linear-gradient(145deg, #fff 0%, var(--rm-canvas) 68%, #e8f0f6 100%);
+  color: var(--rm-ink);
+}
+
+.pf-v5-c-masthead,
+.pf-c-masthead {
+  background: var(--rm-navy);
+  border-bottom: 3px solid var(--rm-orange);
+}
+
+.pf-v5-c-masthead__brand::before,
+.pf-c-masthead__brand::before {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  margin-right: .6rem;
+  vertical-align: middle;
+  background: url('../img/rallymaster-mark-64.png') center / contain no-repeat;
+  content: '';
+}
+
+.pf-v5-c-button.pf-m-primary,
+.pf-c-button.pf-m-primary,
+.pf-v6-c-button.pf-m-primary,
+.rm-primary-button,
+.btn-primary,
+button[type='submit'],
+input[type='submit'] {
+  --pf-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-v6-c-button--m-primary--BackgroundColor: var(--rm-orange);
+  --pf-c-button--m-primary--hover--BackgroundColor: var(--rm-orange-hover);
+  --pf-c-button--m-primary--focus--BackgroundColor: var(--rm-orange-hover);
+  --pf-c-button--m-primary--active--BackgroundColor: var(--rm-orange-hover);
+  background-color: #dd5a16 !important;
+  background: #dd5a16 !important;
+  background-image: none !important;
+  border-color: #dd5a16 !important;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus,
+.pf-c-button.pf-m-primary:hover,
+.pf-c-button.pf-m-primary:focus,
+.pf-v6-c-button.pf-m-primary:hover,
+.pf-v6-c-button.pf-m-primary:focus,
+.rm-primary-button:hover,
+.rm-primary-button:focus,
+.btn-primary:hover,
+.btn-primary:focus,
+button[type='submit']:hover,
+button[type='submit']:focus,
+input[type='submit']:hover,
+input[type='submit']:focus {
+  --pf-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  --pf-v6-c-button--m-primary--BackgroundColor: var(--rm-orange-hover);
+  background-color: #bd4610 !important;
+  background: #bd4610 !important;
+  background-image: none !important;
+  border-color: #bd4610 !important;
+}
+
+a { color: var(--rm-orange-hover); }

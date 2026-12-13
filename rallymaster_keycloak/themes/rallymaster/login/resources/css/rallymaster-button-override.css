@@ -1,0 +1,41 @@
+/*
+ * Deliberately separate from rallymaster.css so a deployed theme gets a new
+ * resource URL when the primary-button treatment changes. This prevents an
+ * intermediary's previously-compressed theme stylesheet from retaining the
+ * old PatternFly blue controls.
+ */
+.rm-primary-button,
+input#kc-login,
+input#kc-register,
+#kc-form-buttons > input[type='submit'],
+#kc-register-form input[type='submit'],
+#kc-reset-password-form input[type='submit'] {
+  --pf-c-button--m-primary--BackgroundColor: #dd5a16;
+  --pf-c-button--m-primary--hover--BackgroundColor: #bd4610;
+  --pf-c-button--m-primary--focus--BackgroundColor: #bd4610;
+  --pf-c-button--m-primary--active--BackgroundColor: #bd4610;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background: #dd5a16 !important;
+  background-color: #dd5a16 !important;
+  border: 1px solid #dd5a16 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+.rm-primary-button:hover,
+.rm-primary-button:focus,
+input#kc-login:hover,
+input#kc-login:focus,
+input#kc-register:hover,
+input#kc-register:focus,
+#kc-form-buttons > input[type='submit']:hover,
+#kc-form-buttons > input[type='submit']:focus,
+#kc-register-form input[type='submit']:hover,
+#kc-register-form input[type='submit']:focus,
+#kc-reset-password-form input[type='submit']:hover,
+#kc-reset-password-form input[type='submit']:focus {
+  background: #bd4610 !important;
+  background-color: #bd4610 !important;
+  border-color: #bd4610 !important;
+}

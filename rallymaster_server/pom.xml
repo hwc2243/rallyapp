@@ -11,7 +11,7 @@
 	</parent>
 	<groupId>com.rallyapp</groupId>
 	<artifactId>rallymaster-server</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.2.0</version>
 	<name>RallyMaster Server</name>
 	<description>RallyMaster rally design service</description>
 	<url />

@@ -43,6 +43,12 @@ h1, h2, h3, h4, h5, h6 {
   letter-spacing: .01em;
 }
 
+.rm-brand-mark {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
 .navbar.rm-navbar .nav-link {
   color: rgba(255, 255, 255, .76);
 }
