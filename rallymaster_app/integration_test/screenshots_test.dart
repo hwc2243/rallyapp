@@ -1170,7 +1170,7 @@ class _InterceptingHttpClient implements HttpClient {
   final int _localPort;
 
   Uri _rewrite(Uri uri) {
-    if (uri.host == 'rallymaster.connors.ddns.net') {
+    if (uri.host == 'rallymaster.tigercraftsoftware.com') {
       return uri.replace(scheme: 'http', host: '127.0.0.1', port: _localPort);
     }
     return uri;
@@ -1187,7 +1187,7 @@ class _InterceptingHttpClient implements HttpClient {
     int port,
     String path,
   ) {
-    if (host == 'rallymaster.connors.ddns.net') {
+    if (host == 'rallymaster.tigercraftsoftware.com') {
       return _inner.open(method, '127.0.0.1', _localPort, path);
     }
     return _inner.open(method, host, port, path);

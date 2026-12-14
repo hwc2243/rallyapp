@@ -61,7 +61,7 @@ class _AboutDialogState extends State<_AboutDialog> {
 
   static final _supportUri = Uri(scheme: 'mailto', path: 'hwconnors@gmail.com');
   static final _privacyUri = Uri.parse(
-    'https://rallymaster.connors.ddns.net/privacy',
+    'https://rallymaster.tigercraftsoftware.com/privacy',
   );
 
   Future<void> _open(Uri uri) async {

@@ -1,6 +1,7 @@
 package com.rallyapp.rallymaster.config;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -11,6 +12,7 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2Authorization
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import com.rallyapp.rallymaster.keycloak.KeycloakLogoutHandler;
 
@@ -24,7 +26,15 @@ public class LocalSecurityConfiguration {
 			HttpSecurity http,
 			OAuth2AuthorizationRequestResolver authorizationRequestResolver,
 			KeycloakLogoutHandler keycloakLogoutHandler) throws Exception {
+		var logoutMatcher = PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/logout");
+
 		return http
+				// Logout is intentionally POST-only. It is safe to exempt this endpoint
+				// from CSRF validation: a forged request can only end the current
+				// browser session, never alter rally data. This also avoids a proxy-host
+				// change invalidating the session-backed token during logout.
+				.csrf(csrf -> csrf
+						.ignoringRequestMatchers(logoutMatcher))
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers(
 								"/", "/signup", "/privacy", "/error", "/actuator/health",
@@ -35,6 +45,7 @@ public class LocalSecurityConfiguration {
 				.oauth2Login(oauth2 -> oauth2
 						.authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(authorizationRequestResolver)))
 				.logout(logout -> logout
+						.logoutRequestMatcher(logoutMatcher)
 						.addLogoutHandler(keycloakLogoutHandler)
 						.logoutSuccessUrl("/"))
 				.build();

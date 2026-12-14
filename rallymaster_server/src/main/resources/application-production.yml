@@ -16,7 +16,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://login.connors.ddns.net/realms/rallymaster}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://login.tigercraftsoftware.com/realms/rallymaster}
       client:
         registration:
           keycloak:
@@ -28,4 +28,4 @@ spring:
             scope: openid,profile,email
         provider:
           keycloak:
-            issuer-uri: ${KEYCLOAK_ISSUER_URI:https://login.connors.ddns.net/realms/rallymaster}
+            issuer-uri: ${KEYCLOAK_ISSUER_URI:https://login.tigercraftsoftware.com/realms/rallymaster}

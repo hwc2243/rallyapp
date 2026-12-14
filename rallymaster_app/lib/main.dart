@@ -25,7 +25,7 @@ import 'widgets/session_lock_overlay.dart';
 
 const _keycloakIssuer = String.fromEnvironment(
   'KEYCLOAK_ISSUER',
-  defaultValue: 'https://login.connors.ddns.net/realms/rallymaster',
+  defaultValue: 'https://login.tigercraftsoftware.com/realms/rallymaster',
 );
 const _keycloakClientId = String.fromEnvironment(
   'KEYCLOAK_CLIENT_ID',
@@ -258,9 +258,29 @@ class AuthenticationService {
 
     final refreshToken = await _storage.read(key: _refreshTokenKey);
     if (refreshToken == null) return false;
+
+    // The Keycloak public host is part of a token's issuer. A token issued
+    // before a host migration cannot be refreshed against the new issuer.
+    // Discard it once and let the caller begin a fresh browser sign-in rather
+    // than retrying the same incompatible token on every tap.
+    if (_hasDifferentIssuer(refreshToken)) {
+      await _clearSession();
+      return false;
+    }
+
     _refreshToken = refreshToken;
-    await _refreshAccessToken();
-    return true;
+    try {
+      await _refreshAccessToken();
+      return true;
+    } catch (error) {
+      // Keep this as a defensive fallback for token formats that cannot be
+      // decoded locally but which AppAuth rejects for the same reason.
+      if (error.toString().toLowerCase().contains('issuer mismatch')) {
+        await _clearSession();
+        return false;
+      }
+      rethrow;
+    }
   }
 
   Future<void> signIn() async {
@@ -354,6 +374,28 @@ class AuthenticationService {
 
   Future<void> _storeRefreshToken(String value) =>
       _storage.write(key: _refreshTokenKey, value: value);
+
+  Future<void> _clearSession() async {
+    _accessToken = null;
+    _refreshToken = null;
+    await _storage.delete(key: _refreshTokenKey);
+  }
+
+  bool _hasDifferentIssuer(String token) {
+    try {
+      final sections = token.split('.');
+      if (sections.length != 3) return false;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(sections[1]))),
+      ) as Map<String, dynamic>;
+      final issuer = payload['iss'];
+      return issuer is String && issuer != _keycloakIssuer;
+    } catch (_) {
+      // Let AppAuth validate opaque or malformed tokens; only a known prior
+      // issuer should be removed automatically.
+      return false;
+    }
+  }
 }
 
 class BiometricAuthenticationCancelledException implements Exception {}

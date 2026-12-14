@@ -14,7 +14,7 @@ class CompetitionApiClient {
 
   static const defaultBaseUrl = String.fromEnvironment(
     'RALLYMASTER_COMPETE_API_BASE_URL',
-    defaultValue: 'https://rallymaster.connors.ddns.net',
+    defaultValue: 'https://rallymaster.tigercraftsoftware.com',
   );
 
   final http.Client _client;

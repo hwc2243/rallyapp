@@ -31,7 +31,7 @@ class ExternalApiClient {
 
   static const defaultApiBaseUrl = String.fromEnvironment(
     'RALLYMASTER_API_BASE_URL',
-    defaultValue: 'https://rallymaster.connors.ddns.net',
+    defaultValue: 'https://rallymaster.tigercraftsoftware.com',
   );
 
   final Future<String> Function() accessToken;

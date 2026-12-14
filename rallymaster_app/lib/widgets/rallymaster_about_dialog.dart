@@ -50,7 +50,7 @@ class _RallyMasterAboutDialogState extends State<RallyMasterAboutDialog> {
                   ),
                   TextButton(
                     onPressed: () =>
-                        _open('https://rallymaster.connors.ddns.net/privacy'),
+                        _open('https://rallymaster.tigercraftsoftware.com/privacy'),
                     child: const Text('Privacy Policy'),
                   ),
                   TextButton(
