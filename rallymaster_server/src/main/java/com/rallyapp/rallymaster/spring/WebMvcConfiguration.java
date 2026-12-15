@@ -21,6 +21,6 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
 		// request can otherwise turn an authentication failure or callback into a
 		// redirect loop.
 		registry.addInterceptor(contextInterceptor)
-				.addPathPatterns("/", "/home", "/rally/**", "/signin/**");
+				.addPathPatterns("/", "/home", "/rally/**", "/signin/**", "/users/**");
 	}
 }

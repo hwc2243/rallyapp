@@ -44,3 +44,14 @@ spring:
           keycloak:
             issuer-uri: https://login.tigercraftsoftware.com/realms/rallymaster
 
+rallymaster:
+  web-base-url: ${RALLYMASTER_WEB_BASE_URL:https://rallymaster.tigercraftsoftware.com}
+  keycloak:
+    issuer: ${KEYCLOAK_ISSUER_URI:https://login.tigercraftsoftware.com/realms/rallymaster}
+    admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:rallymaster-admin-api}
+    admin-client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
+    web-client-id: ${KEYCLOAK_WEB_CLIENT_ID:rallymaster-web}
+  resend:
+    api-key: ${RESEND_API_KEY:}
+    from: ${RESEND_FROM_ADDRESS:noreply@rallymaster.tigercraftsoftware.com}
+

@@ -17,7 +17,7 @@ import java.io.Serializable;
 @Table(name="organization_membership",
        uniqueConstraints = {
                @UniqueConstraint(columnNames = {
-                       "user_id"
+                       "user_id", "organization_id"
                })
        }
 )

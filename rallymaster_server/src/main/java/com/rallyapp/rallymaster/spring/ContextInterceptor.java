@@ -125,13 +125,25 @@ public class ContextInterceptor implements HandlerInterceptor {
 	@Override
 	public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler,
 			ModelAndView modelAndView) throws Exception {
-		if (modelAndView != null) {
+		// RedirectView exposes simple model values as query parameters. The shared
+		// navbar values belong only on rendered templates, not redirect URLs.
+		if (modelAndView != null && (modelAndView.getViewName() == null
+				|| !modelAndView.getViewName().startsWith("redirect:"))) {
 			UserDTO currentUser = SessionContext.getCurrentUser();
 			modelAndView.addObject("currentUser", currentUser);
 			modelAndView.addObject("currentOrganization", SessionContext.getCurrentOrganization());
 			if (currentUser != null) {
 				modelAndView.addObject("currentOrganizations",
 						organizationMembershipService.findOrganizationsByUser(currentUser));
+				OrganizationDTO currentOrganization = SessionContext.getCurrentOrganization();
+				if (currentOrganization != null && currentOrganization.getId() != null) {
+					var membership = organizationMembershipService.findByUserId(currentUser.getId()).stream()
+							.filter(candidate -> currentOrganization.getId().equals(candidate.getOrganizationId()))
+							.findFirst()
+							.orElse(null);
+					modelAndView.addObject("currentOrganizationRole",
+							membership == null ? null : membership.getRole());
+				}
 			}
 		}
 	}
